@@ -20,6 +20,10 @@
 
 - The session screens follow your **Settings** units. Speeds show and step in mph or km/h, and the step warning and "next" captions match.
 
+## Incline
+
+- It is generally accepted that 1% incline on a treadmill is equal to flat ground outside. The route import math has been changed to reflect this.
+
 ## Fewer false "belt still moving" warnings
 
 - After a session stops the belt from a fast rep, the belt now gets a few seconds to slow down before the "belt still moving" alarm can appear. The console keeps commanding the stop during that time.
@@ -33,6 +37,7 @@
 - Going back to **WHOLE ROUTE** from following never starts the timer again.
 - The **following** loop operates as 90 seconds at zoom 17 on a satalite view then 30 seconds at zoom 16 on your selected basemap view, repeating continually. My fovorite basemap is from https://www.tracestrack.com. Sign up for a free API key and enter your custom map URL in settings: https://tile.tracestrack.com/topo_en/{z}/{x}/{y}.webp?key=YourKey
 - ESRI's WorldImagery is used for the satalite imagery, make sure you read and comply with their license and terms and conditions.
+- Also the route list seemed to be limited to 4. There is now a larger grid of routes that changes depending on screen resolution.
 
 ## Screen resolution
 
