@@ -72,6 +72,8 @@ class SimBoardTest {
         board.keyOut = true
         assertEquals(FitPro.Mode.DMK.toDouble(), read(FitPro.Field.WORKOUT_MODE), 0.0)
         assertEquals("status:failed", write(mode(FitPro.Mode.RUNNING)))
+        assertNull("a stop is never refused", write(mode(FitPro.Mode.PAUSE)))
+        assertEquals(FitPro.Mode.DMK.toDouble(), read(FitPro.Field.WORKOUT_MODE), 0.0)
         wait(3)
         assertEquals(0.0, board.actualKph, 0.0)
         board.keyOut = false

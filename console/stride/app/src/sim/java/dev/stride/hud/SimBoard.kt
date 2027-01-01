@@ -116,8 +116,10 @@ class SimBoard(private val now: () -> Long) {
             ",\"minInclinePct\":${n(MIN_GRADE)},\"maxInclinePct\":${n(MAX_GRADE)}}"
     }
 
-    private fun driven() = mode == FitPro.Mode.RUNNING || mode == FitPro.Mode.WARM_UP ||
-        mode == FitPro.Mode.COOL_DOWN || mode == FitPro.Mode.RESUME
+    private fun driven() = drives(mode)
+
+    private fun drives(m: Int) = m == FitPro.Mode.RUNNING || m == FitPro.Mode.WARM_UP ||
+        m == FitPro.Mode.COOL_DOWN || m == FitPro.Mode.RESUME
 
     private fun readWrite(frame: ByteArray): ByteArray {
         val dev = frame[0]
@@ -147,7 +149,8 @@ class SimBoard(private val now: () -> Long) {
         if (writes.any { (f, v) -> !accepts(f, v) }) return reply(dev, cmd, FitPro.Status.FAILED)
         // The mode first: it is what lets a speed beside it count.
         writes[FitPro.Field.WORKOUT_MODE]?.let {
-            mode = it.toInt()
+            // With the key out the mode stays "key out", whatever is asked.
+            if (!keyOut) mode = it.toInt()
             if (!driven()) setKph = 0.0
         }
         for ((f, v) in writes) when (f) {
@@ -166,7 +169,8 @@ class SimBoard(private val now: () -> Long) {
     private fun accepts(f: FitPro.Field, v: Double): Boolean = when (f) {
         FitPro.Field.KPH -> v == 0.0 || v in (MIN_KPH - 0.01)..(MAX_KPH + 0.01)
         FitPro.Field.GRADE -> v in (MIN_GRADE - 0.01)..(MAX_GRADE + 0.01)
-        FitPro.Field.WORKOUT_MODE -> !keyOut && v.toInt() in setOf(
+        // No start without the key. A stop is never refused.
+        FitPro.Field.WORKOUT_MODE -> !(keyOut && drives(v.toInt())) && v.toInt() in setOf(
             FitPro.Mode.IDLE, FitPro.Mode.RUNNING, FitPro.Mode.PAUSE, FitPro.Mode.RESULTS,
             FitPro.Mode.WARM_UP, FitPro.Mode.COOL_DOWN, FitPro.Mode.RESUME)
         else -> f.writable
