@@ -1,0 +1,14 @@
+{
+  "name": "stride-treadmill-view",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.188.0"
+  }
+}
