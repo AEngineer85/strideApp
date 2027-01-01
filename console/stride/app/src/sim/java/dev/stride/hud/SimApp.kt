@@ -15,7 +15,7 @@ import android.widget.LinearLayout
  * The parts of a treadmill that are not on its screen: the safety key, the
  * grips and the console's own buttons.
  *
- * They sit behind a SIM tab at the left edge, over the app. It stays in view so
+ * They sit behind a SIMULATOR tab at the left edge, over the app. It stays in view so
  * nobody mistakes this for the real thing.
  */
 class SimApp : Application(), Application.ActivityLifecycleCallbacks {
@@ -23,6 +23,7 @@ class SimApp : Application(), Application.ActivityLifecycleCallbacks {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(this)
+        SimStateServer.start()
     }
 
     override fun onActivityStarted(activity: Activity) {
@@ -59,7 +60,7 @@ class SimApp : Application(), Application.ActivityLifecycleCallbacks {
             id = PANEL
             orientation = LinearLayout.VERTICAL
             alpha = 0.9f
-            addView(button({ "SIM" }) {
+            addView(button({ "SIMULATOR" }) {
                 drawer.visibility = if (drawer.visibility == View.GONE) View.VISIBLE else View.GONE
             }, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

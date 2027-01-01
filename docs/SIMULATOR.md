@@ -26,7 +26,7 @@ cd console/stride
 
 ## Use it
 
-Everything on screen works as it does on a treadmill. The yellow **SIM** tab at the left edge holds the parts that aren't on the screen:
+Everything on screen works as it does on a treadmill. The yellow **SIMULATOR** tab at the left edge holds the parts that aren't on the screen:
 
 | | |
 |---|---|
@@ -34,6 +34,28 @@ Everything on screen works as it does on a treadmill. The yellow **SIM** tab at 
 | **Console STOP** | The machine's own stop button. |
 | **Console speed + / −** | The machine's own speed buttons. They need a moving belt. |
 | **Hold heart-rate grips** | Gives a heart rate that climbs with effort. |
+
+## Which one is this?
+
+The simulator and the treadmill app are separate builds. Neither contains the other's motor-board code, so there is no setting to remember.
+
+```sh
+cd console/stride
+./check-apk.sh path/to/file.apk
+```
+
+It prints `treadmill` or `simulator`, whatever the file is called. `run.sh` makes the same check before it installs. On screen, only the simulator has the yellow tab, and **Settings → About** ends its version in `-sim`.
+
+## Watch the belt from another program
+
+The simulator reports what the pretend belt and deck are doing, and takes no commands:
+
+```sh
+adb forward tcp:8750 tcp:8750
+curl http://127.0.0.1:8750/state
+```
+
+`seq` stops rising if the app stops talking to the board.
 
 ## What it can't tell you
 

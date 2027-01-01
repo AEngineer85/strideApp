@@ -114,6 +114,12 @@ if [ "$VARIANT" = "debug" ]; then
   echo "    For the machine you actually walk on, set up signing and run: ./run.sh release"
 fi
 
+# The code inside has to match what was asked for before anything is installed.
+WANT=treadmill; [ "$VARIANT" = "sim" ] && WANT=simulator
+GOT="$("$HERE/check-apk.sh" "$APK")"
+[ "$GOT" = "$WANT" ] || { echo "FAILED: wanted the $WANT build, got $GOT. Not installing." >&2; exit 1; }
+echo "    this is the $GOT build"
+
 [ "${1:-}" = "build" ] && exit 0
 
 echo ">>> installing"

@@ -34,11 +34,13 @@ class FitProConnection(context: Context) {
 
         /** One board for the life of the app, as a real one outlives a screen. */
         val board = SimBoard { SystemClock.elapsedRealtime() }
+        /** Whether the app has the board open. Static, so a viewer can see it. */
+        @Volatile var connected = false
+            private set
         private val device = BoardDevice("simulator")
     }
 
-    @Volatile var isOpen = false
-        private set
+    val isOpen: Boolean get() = connected
 
     /** Always FitPro 1. A pretend Gen 7 board would need its own simulator. */
     val isFitPro2: Boolean get() = false
@@ -47,8 +49,8 @@ class FitProConnection(context: Context) {
     fun hasPermission(device: BoardDevice): Boolean = true
     fun requestPermission(device: BoardDevice, reply: PendingIntent) {}
 
-    fun open(device: BoardDevice): String? { isOpen = true; return null }
-    fun close() { isOpen = false }
+    fun open(device: BoardDevice): String? { connected = true; return null }
+    fun close() { connected = false }
 
     fun exchange(frame: ByteArray): ByteArray? = if (isOpen) board.exchange(frame) else null
 

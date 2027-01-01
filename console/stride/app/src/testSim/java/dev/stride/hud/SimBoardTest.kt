@@ -114,6 +114,25 @@ class SimBoardTest {
         assertEquals(0.0, read(FitPro.Field.PULSE), 0.0)
     }
 
+    @Test fun `a viewer gets valid JSON, in any locale`() {
+        val was = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        try {
+            run(6.0)
+            val s = org.json.JSONObject(board.stateJson(true))
+            assertTrue(s.getBoolean("simulated"))
+            assertEquals(6.0, s.getDouble("beltKph"), 0.01)
+            assertEquals("running", s.getString("mode"))
+            board.keyOut = true
+            val out = org.json.JSONObject(board.stateJson(true))
+            assertEquals(false, out.getBoolean("safetyKey"))
+            assertEquals("paused", out.getString("mode"))
+            assertEquals("off", org.json.JSONObject(board.stateJson(false)).getString("mode"))
+        } finally {
+            java.util.Locale.setDefault(was)
+        }
+    }
+
     @Test fun `a sleeping computer does not add distance`() {
         run(10.0)
         val before = read(FitPro.Field.DISTANCE)

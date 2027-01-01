@@ -46,6 +46,8 @@ class SimBoard(private val now: () -> Long) {
     private var lockout = 0.0
     private var pulse = 0.0
     private var lastMs = now()
+    /** Frames answered. It stands still when the app stops talking to the board. */
+    private var seq = 0L
 
     /** The safety key. Out stops the belt; back in leaves the board paused. */
     var keyOut = false
@@ -81,6 +83,7 @@ class SimBoard(private val now: () -> Long) {
 
     @Synchronized fun exchange(frame: ByteArray): ByteArray? {
         advance()
+        seq++
         if (!FitPro.isValid(frame)) return null
         val dev = frame[0]
         val cmd = frame[2].toInt() and 0xFF
@@ -92,6 +95,25 @@ class SimBoard(private val now: () -> Long) {
             FitPro.Cmd.DEVICE_INFO -> reply(dev, cmd, FitPro.Status.DONE, byteArrayOf(75, 0, 0, 0, 0, 0))
             else -> reply(dev, cmd, FitPro.Status.CMD_NOT_SUPPORTED)
         }
+    }
+
+    /** What the board is doing, for a viewer to draw. See [SimStateServer]. */
+    @Synchronized fun stateJson(connected: Boolean): String {
+        advance()
+        val word = when {
+            !connected -> "off"
+            driven() -> "running"
+            mode == FitPro.Mode.PAUSE || mode == FitPro.Mode.DMK -> "paused"
+            else -> "idle"
+        }
+        // Locale.US: a comma for a decimal mark is not JSON.
+        fun n(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        return "{\"v\":1,\"simulated\":true,\"seq\":$seq" +
+            ",\"beltKph\":${n(beltKph)},\"targetKph\":${n(setKph)}" +
+            ",\"inclinePct\":${n(grade)},\"targetInclinePct\":${n(setGrade)}" +
+            ",\"mode\":\"$word\",\"safetyKey\":${!keyOut}" +
+            ",\"minKph\":${n(MIN_KPH)},\"maxKph\":${n(MAX_KPH)}" +
+            ",\"minInclinePct\":${n(MIN_GRADE)},\"maxInclinePct\":${n(MAX_GRADE)}}"
     }
 
     private fun driven() = mode == FitPro.Mode.RUNNING || mode == FitPro.Mode.WARM_UP ||
