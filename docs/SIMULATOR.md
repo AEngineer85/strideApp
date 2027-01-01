@@ -1,0 +1,42 @@
+# STRIDE without a treadmill
+
+The simulator build is the real STRIDE app with a pretend motor board. Use it to try workouts, plans, pausing, the safety key and the summary on a computer.
+
+It has no code that can open a treadmill's motor board, and it installs as **STRIDE Simulator**, beside the real app rather than over it.
+
+## Set up an emulator
+
+1. Install [Android Studio](https://developer.android.com/studio) and open it once, so it downloads the Android SDK.
+2. On the welcome screen choose **More Actions → Virtual Device Manager**, then add a device.
+3. Pick a landscape tablet of 1280×800, such as **10.1in WXGA (Tablet)**, and an Android 9 (API 28) image. On an Apple Silicon Mac use an **arm64-v8a** image.
+4. Start it, and turn it to landscape.
+
+This is a stand-in. Your console's Android version and screen size may differ.
+
+## Install
+
+Drag `app-sim.apk` onto the emulator, or build it yourself with the emulator running:
+
+```sh
+cd console/stride
+./run.sh sim
+```
+
+`run.sh sim` only installs to an emulator, even if a treadmill is connected too.
+
+## Use it
+
+Everything on screen works as it does on a treadmill. The yellow **SIM** tab at the left edge holds the parts that aren't on the screen:
+
+| | |
+|---|---|
+| **Pull safety key** | Stops the belt, as the real key does. Put it back in before starting again. |
+| **Console STOP** | The machine's own stop button. |
+| **Console speed + / −** | The machine's own speed buttons. They need a moving belt. |
+| **Hold heart-rate grips** | Gives a heart rate that climbs with effort. |
+
+## What it can't tell you
+
+The pretend board follows what is recorded for a C 1750 with a FitPro 1 board: 1.6 to 20 km/h and −3 to 12%. How quickly the belt and deck respond, the calories and the heart rate are made up. It doesn't copy a FitPro 2 (Gen 7) board, and it has no Bluetooth strap or Zwift.
+
+Something working here is not proof that it is safe on a belt. Follow [SAFETY.md](../SAFETY.md) and test on an empty belt first.

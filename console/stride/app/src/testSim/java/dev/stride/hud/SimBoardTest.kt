@@ -1,0 +1,123 @@
+package dev.stride.hud
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The pretend board, spoken to with the app's own frames. */
+class SimBoardTest {
+
+    private var clock = 0L
+    private val board = SimBoard { clock }
+    private val dev = FitPro.Dev.TREADMILL
+
+    private fun write(vararg w: Pair<FitPro.Field, Double>): String? {
+        val reads = MainActivity.READS
+        return FitPro.rejectReason(board.exchange(FitPro.readWrite(dev, reads, mapOf(*w)))!!, reads)
+    }
+
+    private fun read(f: FitPro.Field): Double =
+        FitPro.parse(board.exchange(FitPro.readWrite(dev, listOf(f)))!!, listOf(f)).getValue(f)
+
+    private fun mode(m: Int) = FitPro.Field.WORKOUT_MODE to m.toDouble()
+    private fun kph(v: Double) = FitPro.Field.KPH to v
+
+    /** Time passing as the app sees it, one poll at a time. */
+    private fun wait(sec: Int) = repeat(sec * 5) { clock += 200; board.actualKph }
+
+    private fun run(speed: Double) {
+        assertNull(write(mode(FitPro.Mode.RUNNING)))
+        assertNull(write(kph(speed)))
+        wait(20)
+    }
+
+    @Test fun `every poll frame reads back clean`() = assertNull(write())
+
+    @Test fun `limits come back as the app reads them`() {
+        val v = FitPro.parse(board.exchange(FitPro.readWrite(dev, MainActivity.LIMITS))!!, MainActivity.LIMITS)
+        assertEquals(1.6, v.getValue(FitPro.Field.MIN_KPH), 0.001)
+        assertEquals(20.0, v.getValue(FitPro.Field.MAX_KPH), 0.001)
+        assertEquals(-3.0, v.getValue(FitPro.Field.MIN_GRADE), 0.001)
+        assertEquals(12.0, v.getValue(FitPro.Field.MAX_GRADE), 0.001)
+    }
+
+    @Test fun `speed is ignored while idle`() {
+        assertNull(write(kph(5.0)))
+        wait(5)
+        assertEquals(0.0, board.actualKph, 0.0)
+    }
+
+    @Test fun `a running belt covers ground but never reports its speed`() {
+        run(6.0)
+        assertEquals(6.0, board.actualKph, 0.01)
+        val before = read(FitPro.Field.DISTANCE)
+        wait(60)
+        assertEquals(100.0, read(FitPro.Field.DISTANCE) - before, 2.0)
+        assertEquals(0.0, read(FitPro.Field.ACTUAL_KPH), 0.0)
+    }
+
+    @Test fun `pause stops the belt and forgets the speed`() {
+        run(6.0)
+        assertNull(write(mode(FitPro.Mode.PAUSE)))
+        wait(3)
+        assertEquals(0.0, board.actualKph, 0.0)
+        assertNull(write(mode(FitPro.Mode.RUNNING)))
+        wait(3)
+        assertEquals(0.0, board.actualKph, 0.0)
+    }
+
+    @Test fun `the safety key stops the belt and refuses a start until it is back`() {
+        run(10.0)
+        board.keyOut = true
+        assertEquals(FitPro.Mode.DMK.toDouble(), read(FitPro.Field.WORKOUT_MODE), 0.0)
+        assertEquals("status:failed", write(mode(FitPro.Mode.RUNNING)))
+        wait(3)
+        assertEquals(0.0, board.actualKph, 0.0)
+        board.keyOut = false
+        wait(3)
+        assertEquals(0.0, board.actualKph, 0.0)
+        run(3.0)
+        assertEquals(3.0, board.actualKph, 0.01)
+    }
+
+    @Test fun `one value out of range refuses the whole frame`() {
+        run(5.0)
+        assertEquals("status:failed", write(kph(25.0), FitPro.Field.GRADE to 5.0))
+        wait(20)
+        assertEquals(5.0, board.actualKph, 0.01)
+        assertEquals(0.0, board.actualGrade, 0.0)
+    }
+
+    @Test fun `the deck moves below level`() {
+        assertNull(write(FitPro.Field.GRADE to -3.0))
+        wait(10)
+        assertEquals(-3.0, read(FitPro.Field.ACTUAL_INCLINE), 0.01)
+    }
+
+    @Test fun `console buttons work only on a moving belt`() {
+        board.pressSpeed(1.0)
+        wait(3)
+        assertEquals(0.0, board.actualKph, 0.0)
+        run(5.0)
+        board.pressSpeed(0.5)
+        assertEquals(5.5, read(FitPro.Field.KPH), 0.001)
+        board.pressStop()
+        assertEquals(FitPro.Mode.PAUSE.toDouble(), read(FitPro.Field.WORKOUT_MODE), 0.0)
+    }
+
+    @Test fun `heart rate is there only while the grips are held`() {
+        assertEquals(0.0, read(FitPro.Field.PULSE), 0.0)
+        board.gripped = true
+        assertTrue(read(FitPro.Field.PULSE) >= 70.0)
+        board.gripped = false
+        assertEquals(0.0, read(FitPro.Field.PULSE), 0.0)
+    }
+
+    @Test fun `a sleeping computer does not add distance`() {
+        run(10.0)
+        val before = read(FitPro.Field.DISTANCE)
+        clock += 3_600_000
+        assertEquals(before, read(FitPro.Field.DISTANCE), 1.0)
+    }
+}

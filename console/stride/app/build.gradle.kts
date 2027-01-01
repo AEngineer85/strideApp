@@ -81,6 +81,27 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
         }
+        /*
+         * STRIDE with a pretend treadmill, for an emulator. See docs/SIMULATOR.md.
+         *
+         * It installs beside the real app under its own id, so it can never
+         * replace it.
+         */
+        create("sim") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".sim"
+            versionNameSuffix = "-sim"
+        }
+    }
+
+    /*
+     * The code that opens the motor board is in src/usb, and only the builds
+     * named here compile it. The sim build gets src/sim instead, so there is
+     * no switch in it that could reach a real belt by mistake.
+     */
+    sourceSets {
+        getByName("debug").java.srcDir("src/usb/java")
+        getByName("release").java.srcDir("src/usb/java")
     }
 
     lint {
