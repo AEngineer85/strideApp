@@ -26,14 +26,14 @@ cd console/stride
 
 ## Use it
 
-Everything on screen works as it does on a treadmill. The yellow **SIMULATOR** tab at the left edge holds the parts that aren't on the screen:
+Everything on screen works as it does on a treadmill. The yellow strip above the app holds the parts that aren't on its screen:
 
 | | |
 |---|---|
 | **Pull safety key** | Stops the belt, as the real key does. Put it back in before starting again. |
 | **Console STOP** | The machine's own stop button. |
 | **Console speed + / −** | The machine's own speed buttons. They need a moving belt. |
-| **Hold heart-rate grips** | Gives a heart rate that climbs with effort. |
+| **Hold grips** | Gives a heart rate that climbs with effort. |
 
 ## Which one is this?
 
@@ -44,7 +44,7 @@ cd console/stride
 ./check-apk.sh path/to/file.apk
 ```
 
-It prints `treadmill` or `simulator`, whatever the file is called. `run.sh` makes the same check before it installs. On screen, only the simulator has the yellow tab, and **Settings → About** ends its version in `-sim`.
+It prints `treadmill` or `simulator`, whatever the file is called. `run.sh` makes the same check before it installs. On screen, only the simulator has the yellow strip, and **Settings → About** ends its version in `-sim`.
 
 ## Watch the belt from another program
 

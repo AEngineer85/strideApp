@@ -3,6 +3,7 @@ package dev.stride.hud
 import android.app.Activity
 import android.app.Application
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -10,13 +11,14 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * The parts of a treadmill that are not on its screen: the safety key, the
  * grips and the console's own buttons.
  *
- * They sit behind a SIMULATOR tab at the left edge, over the app. It stays in view so
- * nobody mistakes this for the real thing.
+ * They sit in a yellow strip above the app, never over it, and the strip is
+ * always there so nobody mistakes this for the real thing.
  */
 class SimApp : Application(), Application.ActivityLifecycleCallbacks {
 
@@ -27,45 +29,44 @@ class SimApp : Application(), Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (activity !is MainActivity || activity.findViewById<View>(PANEL) != null) return
-        activity.addContentView(panel(activity), FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.START or Gravity.CENTER_VERTICAL))
+        if (activity !is MainActivity || activity.findViewById<View>(STRIP) != null) return
+        val height = (STRIP_DP * activity.resources.displayMetrics.density).toInt()
+        val app = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        app.layoutParams = (app.layoutParams as FrameLayout.LayoutParams).apply { topMargin = height }
+        activity.addContentView(strip(activity), FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, height, Gravity.TOP))
     }
 
-    private fun panel(activity: Activity): View {
+    private fun strip(activity: Activity): View {
         val board = FitProConnection.board
-        val drawer = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
+        val row = LinearLayout(activity).apply {
+            id = STRIP
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(YELLOW)
         }
-        fun button(label: () -> String, press: () -> Unit) = Button(activity).apply {
+        val cell = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) }
+        row.addView(TextView(activity).apply {
+            text = "SIMULATOR"
+            gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(YELLOW)
+            setBackgroundColor(Color.BLACK)
+        }, cell())
+        fun button(label: () -> String, press: () -> Unit) = row.addView(Button(activity).apply {
             text = label()
             isAllCaps = false
+            setPadding(0, 0, 0, 0)
             setTextColor(Color.BLACK)
-            setBackgroundColor(Color.rgb(255, 200, 60))
+            setBackgroundColor(Color.TRANSPARENT)
             setOnClickListener { press(); text = label() }
-        }
-        drawer.addView(button({ if (board.keyOut) "Put safety key in" else "Pull safety key" }) {
-            board.keyOut = !board.keyOut
-        })
-        drawer.addView(button({ "Console STOP" }) { board.pressStop() })
-        drawer.addView(button({ "Console speed +" }) { board.pressSpeed(0.5) })
-        drawer.addView(button({ "Console speed \u2212" }) { board.pressSpeed(-0.5) })
-        drawer.addView(button({ if (board.gripped) "Let go of grips" else "Hold heart-rate grips" }) {
-            board.gripped = !board.gripped
-        })
+        }, cell())
 
-        return LinearLayout(activity).apply {
-            id = PANEL
-            orientation = LinearLayout.VERTICAL
-            alpha = 0.9f
-            addView(button({ "SIMULATOR" }) {
-                drawer.visibility = if (drawer.visibility == View.GONE) View.VISIBLE else View.GONE
-            }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(drawer)
-        }
+        button({ if (board.keyOut) "Put safety key in" else "Pull safety key" }) { board.keyOut = !board.keyOut }
+        button({ "Console STOP" }) { board.pressStop() }
+        button({ "Console speed \u2212" }) { board.pressSpeed(-0.5) }
+        button({ "Console speed +" }) { board.pressSpeed(0.5) }
+        button({ if (board.gripped) "Let go of grips" else "Hold grips" }) { board.gripped = !board.gripped }
+        return row
     }
 
     override fun onActivityCreated(activity: Activity, state: Bundle?) {}
@@ -76,6 +77,8 @@ class SimApp : Application(), Application.ActivityLifecycleCallbacks {
     override fun onActivityDestroyed(activity: Activity) {}
 
     private companion object {
-        const val PANEL = 0x51D
+        const val STRIP = 0x51D
+        const val STRIP_DP = 36
+        val YELLOW = Color.rgb(255, 200, 60)
     }
 }
