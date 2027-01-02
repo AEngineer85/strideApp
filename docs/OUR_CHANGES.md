@@ -153,8 +153,7 @@ STRIDE already told a belt like this to stop, over and over, but only wrote it i
 
 **Where it came from.** The alarm is [1h8fulkat's](https://github.com/1h8fulkat/strideApp). Waiting for the belt to run down was [Scott-Ain's](https://github.com/Scott-Ain/strideApp) idea, which 1h8fulkat built on. Here the wait is 2 seconds longer and pressing STOP again doesn't restart it.
 
-<<<<<<< HEAD
-**Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway. Not yet on a treadmill.
+**Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway, and the simulator. With its pretend belt stuck at 5 km/h after PAUSE, the warning came up after about 9 seconds and cleared about 5 seconds after the belt stopped. It stayed away after three ordinary stops. It needs the fix in [#13](https://github.com/AEngineer85/strideApp/pull/13): without it, the warning stayed up over a belt that had stopped. Not yet on a treadmill.
 
 ## Race your best on a route
 
@@ -179,6 +178,3 @@ Added in [#11](https://github.com/AEngineer85/strideApp/pull/11). How to use it 
 **Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The check on a route's length is new, and the line was redrawn for the seven interfaces.
 
 **Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up times. Not yet on a treadmill.
-=======
-**Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway, and the simulator. With its pretend belt stuck at 5 km/h after PAUSE, the warning came up after about 9 seconds and cleared about 5 seconds after the belt stopped. It stayed away after three ordinary stops. It needs the fix in [#13](https://github.com/AEngineer85/strideApp/pull/13): without it, the warning stayed up over a belt that had stopped. Not yet on a treadmill.
->>>>>>> claude/project-thread-1c2ivv-alarm
