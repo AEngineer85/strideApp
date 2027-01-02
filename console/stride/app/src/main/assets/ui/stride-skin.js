@@ -218,5 +218,35 @@
     return STRIDE.tap(b, press);
   }
 
-  global.STRIDE_SKIN = { sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
+  /* ---- a line on the workout screen -----------------------------------------
+     Where each interface has room for one, in a manual workout and a guided one
+     alike: [left, top, width]. Only one thing uses it at a time. */
+  var SPOTS = { original: [24, 78, 236], ember: [40, 92, 260], cluster: [890, 16, 240], daylight: [60, 246, 260],
+                pacer: [44, 292, 260], vista: [20, 334, 276], clay: [972, 14, 276] };
+  var line = null;
+
+  /**
+   * @param text  what it says, or '' to take it down
+   * @param tone  'good', 'warn' or nothing
+   */
+  function note(text, tone) {
+    if (!line) {
+      if (!text) return;
+      dress();
+      var s = SPOTS[ui] || SPOTS.original;
+      line = doc.createElement('div');
+      /* Under the coach, PAUSED and every notice. */
+      line.style.cssText = 'position:absolute;z-index:4;box-sizing:border-box;height:44px;line-height:42px;text-align:center;white-space:nowrap;' +
+        'pointer-events:none;border-radius:22px;font-size:20px;left:' + s[0] + 'px;top:' + s[1] + 'px;width:' + s[2] + 'px;' +
+        'font-family:' + theme.vars.font + ';font-weight:' + theme.vars.bold + ';background:' + (ui === 'clay' ? '#f7f3e9' : theme.vars.panel) + ';border:1px solid ' + theme.vars.line;
+      doc.body.appendChild(line);
+    }
+    line.style.display = text ? 'block' : 'none';
+    line.style.color = tone === 'good' ? GOOD[ui] || theme.vars.on : tone === 'warn' ? theme.vars.pace : theme.vars.ink;
+    if (line.textContent !== text) line.textContent = text;
+  }
+  /* Where the accent is the same colour as `pace`, or too dark to read. */
+  var GOOD = { ember: '#9fc98a', daylight: '#3f7350', clay: '#2f7a5c' };
+
+  global.STRIDE_SKIN = { note: note, sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
 })(window);

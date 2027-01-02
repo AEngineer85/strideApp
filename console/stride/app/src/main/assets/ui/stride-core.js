@@ -1868,6 +1868,8 @@ function demo(opts) {
       workout: 'workout', dmk: q.dmk === '1',
       /* ?screen=summary&runaway=5.6 is a belt that won't stop. */
       runawayKph: +q.runaway || 0,
+      /* ?best=-12 is 12 seconds ahead of your best on a route. */
+      routeBestDelta: q.best && phase === 'running' ? +q.best : null,
       ramping: q.ramping || '', phaseLeft: phase === 'warmup' ? 161 : phase === 'cooldown' ? coolLeft : 0,
       phaseTotal: phase === 'warmup' ? 180 : phase === 'cooldown' ? 180 : 0, boardMode: 2,
       avgSpeed: 5.2, maxSpeed: 6.1, avgIncline: 3.4, maxIncline: 9.5,

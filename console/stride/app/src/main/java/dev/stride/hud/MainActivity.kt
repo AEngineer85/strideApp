@@ -663,6 +663,26 @@ class MainActivity : Activity() {
      */
     @Volatile private var route: Route? = null
 
+    /* Racing your own best over that route. See [RouteBests]. */
+    private val routeBests by lazy { RouteBests(java.io.File(filesDir, "route_bests.json")) }
+    private var routeKey = ""
+    private var routeBest: RouteBests.Best? = null
+    /** Moving seconds at each [RouteBests.SPLIT_M] so far. */
+    private var routeSplits: List<Double> = emptyList()
+    private var routeFinished = false
+    /** Seconds behind that best, negative when ahead, null when there is nothing to race. */
+    @Volatile private var routeBestDelta: Double? = null
+    @Volatile private var routeBestLine: String? = null
+
+    private fun raceRoute(key: String, distanceM: Double) {
+        routeKey = key
+        routeBest = if (key.isEmpty()) null else routeBests.best(walker, key, distanceM)
+        routeSplits = emptyList()
+        routeFinished = false
+        routeBestDelta = null
+        routeBestLine = null
+    }
+
     @Volatile private var planSteps: List<Plan.Step> = emptyList()
     @Volatile private var stepIndex = -1
 
@@ -1132,6 +1152,7 @@ class MainActivity : Activity() {
             }
             val r = if (loop) found.outAndBack() else found
 
+            raceRoute(if (loop) "$id:loop" else id, r.distanceM)
             route = r
             planLoops = false
             planLap = 1
@@ -2574,7 +2595,8 @@ class MainActivity : Activity() {
             id = java.util.UUID.randomUUID().toString(),
             vo2max = detail.optDouble("vo2max", 0.0),
         )
-        earned = history.record(done, startUptimeMs = sessionStartedUptime)
+        earned = listOfNotNull(routeBestLine) +
+                history.record(done, startUptimeMs = sessionStartedUptime)
         lastRun = JSONObject().put("walk", done.json()).put("detail", detail).toString()
         val kept = history.ids()
         if (done.id in kept) {
@@ -2660,6 +2682,7 @@ class MainActivity : Activity() {
 
     private fun clearPlan() {
         route = null
+        raceRoute("", 0.0)
         planName = ""
         planSteps = emptyList()
         stepIndex = -1
@@ -2705,7 +2728,14 @@ class MainActivity : Activity() {
         // ground moved under them, which is what the first route showed.
         planElapsed = metres
 
+        val now = elapsedSec()
         if (metres >= r.distanceM) {
+            if (!routeFinished) {
+                routeFinished = true
+                routeBestLine = routeBests.offer(walker, routeKey, routeSplits, now,
+                    r.distanceM, finished = true).line()
+                routeBestDelta = null
+            }
             if (!stopping) {
                 Log.i(TAG, "route: ${r.name} complete at ${"%.0f".format(metres)} m")
                 // The route is *not* cleared here, for the same reason a
@@ -2717,6 +2747,9 @@ class MainActivity : Activity() {
             }
             return
         }
+
+        while ((routeSplits.size + 1) * RouteBests.SPLIT_M <= metres) routeSplits = routeSplits + now
+        routeBestDelta = routeBest?.let { RouteBests.delta(it, metres, now) }
 
         val idx = r.segments.indexOfFirst { metres < it.endM }.coerceAtLeast(0)
         if (idx != stepIndex) {
@@ -4087,6 +4120,7 @@ class MainActivity : Activity() {
             zoneSecs = if (walkerHrMax > 0) zoneSecs.map { Math.round(it).toInt() }
                        else emptyList(),
             achievements = earned,
+            routeBestDelta = if (session == Session.ACTIVE) routeBestDelta else null,
             who = walker,
             whoId = cfg.person(walker)?.id ?: "",
             plan = planName,

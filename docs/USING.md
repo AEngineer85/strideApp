@@ -43,6 +43,12 @@ Or pick one from the [community routes](https://theidea.works/stride/routes/comm
 
 The deck follows the route and you set the speed. Hills steeper than 12% up or 3% down are eased, because that's past what most treadmills can tilt.
 
+### Race your best
+
+Finish a route once and STRIDE remembers your time. Run it again and the screen shows how far ahead or behind you are, such as **12 s ahead of best**. One way and there-and-back each have their own best.
+
+### Take a route off
+
 To take a route off, go to **ADD OR REMOVE** and press **REMOVE** twice. The code still works if you want it back.
 
 Your GPS track never leaves your browser. The website keeps the route's name, its hills, and the city if you add one. A route you don't share is deleted from the website after 30 days, and stays on any treadmill that already has it.

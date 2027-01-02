@@ -114,3 +114,27 @@ STRIDE already told a belt like this to stop, over and over, but only wrote it i
 **Where it came from.** The alarm is [1h8fulkat's](https://github.com/1h8fulkat/strideApp). Waiting for the belt to run down was [Scott-Ain's](https://github.com/Scott-Ain/strideApp) idea, which 1h8fulkat built on. Here the wait is 2 seconds longer and pressing STOP again doesn't restart it.
 
 **Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway. Not yet on a treadmill.
+
+## Race your best on a route
+
+Added in [#11](https://github.com/AEngineer85/strideApp/pull/11). How to use it is in [USING.md](USING.md#race-your-best).
+
+**What it does.** Keeps your fastest time on each route. Next time you run it, the workout screen shows how far ahead of that you are, or how far behind. The summary says whether you beat it.
+
+**Where you see it.** On the workout screen during a route, and with the achievements on the summary. All seven interfaces.
+
+**What it saves.** `route_bests.json`: for each person and route, the time at every 100 m, the finish time and the distance.
+
+**Good to know.**
+
+- The first time you finish a route sets the time to beat, so nothing shows until the second. Runs from before this don't count.
+- Only a finished route counts. Pauses don't count against you.
+- There-and-back is kept apart from one way.
+- If a route comes back a different length, its best starts again.
+- Guests don't have one.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The check on a route's length is new, and the line was redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up times. Not yet on a treadmill.

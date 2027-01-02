@@ -201,6 +201,9 @@ data class Snapshot(
     /** Belt speed while it is moving and should not be, km/h; 0 when all is
      *  well. Puts the full-screen alarm up. See [CoastGrace]. */
     val runawayKph: Double = 0.0,
+    /** Seconds behind your best time on this route, negative when ahead, or
+     *  null when there is none to race. See [RouteBests]. */
+    val routeBestDelta: Double? = null,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -275,6 +278,7 @@ data class Snapshot(
         append("\"boardMode\":$boardMode,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
+        append("\"routeBestDelta\":${routeBestDelta?.let { Math.round(it) } ?: "null"},")
         append("\"runawayKph\":${"%.1f".format(runawayKph)},")
         append("\"avgSpeed\":${"%.1f".format(avgSpeed)},")
         append("\"maxSpeed\":${"%.1f".format(maxSpeed)},")
