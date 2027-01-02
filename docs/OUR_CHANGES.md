@@ -25,3 +25,19 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and the summary screen in a desktop browser. Not yet on a treadmill.
+
+## Simulator, for trying STRIDE without a treadmill
+
+Added in [#2](https://github.com/AEngineer85/strideApp/pull/2). Setup and use are in [SIMULATOR.md](SIMULATOR.md).
+
+**What it does.** A separate version of the app, **STRIDE Simulator**, runs on an Android emulator and talks to a pretend motor board instead of a treadmill. Everything above the board is the real app. A yellow strip above it stands in for the parts that aren't on the screen: the safety key, the console's own stop and speed buttons, and the heart-rate grips.
+
+**Telling the two apart.** `console/stride/check-apk.sh` reads an app file and says whether it's the treadmill or the simulator version. `run.sh` makes the same check before it installs.
+
+**What it saves.** Workouts are saved as usual (Guest workouts aren't), in the simulator's own storage on the emulator. It also reports the pretend belt's speed and incline at `/state` on the emulator, for other programs to read. It takes no commands there.
+
+**Good to know.** How fast the belt and deck respond, the calories and the heart rate are made up. Something working here isn't proof that it's safe on a belt.
+
+**Can it move the belt or the deck?** The simulator can't: it has no code that opens a motor board. In the treadmill version the belt and deck commands are unchanged, but the USB code moved to its own folder.
+
+**Tested on.** Unit tests, and a casual workout from start to summary in an Android 9 emulator, in the Original interface. Not yet on a treadmill.
