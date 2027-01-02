@@ -74,13 +74,34 @@ class SimBoardTest {
         assertEquals("status:failed", write(mode(FitPro.Mode.RUNNING)))
         assertNull("a stop is never refused", write(mode(FitPro.Mode.PAUSE)))
         assertEquals(FitPro.Mode.DMK.toDouble(), read(FitPro.Field.WORKOUT_MODE), 0.0)
-        wait(3)
+        wait(4)
         assertEquals(0.0, board.actualKph, 0.0)
         board.keyOut = false
         wait(3)
         assertEquals(0.0, board.actualKph, 0.0)
         run(3.0)
         assertEquals(3.0, board.actualKph, 0.01)
+    }
+
+    private fun secondsUntil(done: () -> Boolean): Double {
+        var polls = 0
+        while (!done() && polls < 300) { clock += 100; polls++ }
+        return polls / 10.0
+    }
+
+    @Test fun `the belt and deck take as long as the published timings`() {
+        val mph = 1.609344
+        run(1 * mph)
+        write(kph(12 * mph))
+        assertEquals("1 to 12 mph", 15.0, secondsUntil { board.actualKph >= 12 * mph - 0.01 }, 1.0)
+        write(kph(6 * mph))
+        wait(20)
+        board.keyOut = true
+        assertEquals("key out at 6 mph", 3.4, secondsUntil { board.actualKph == 0.0 }, 0.3)
+        write(FitPro.Field.GRADE to 12.0)
+        wait(30)
+        write(FitPro.Field.GRADE to 0.0)
+        assertEquals("12 % to level", 15.0, secondsUntil { board.actualGrade < 0.01 }, 1.0)
     }
 
     @Test fun `one value out of range refuses the whole frame`() {

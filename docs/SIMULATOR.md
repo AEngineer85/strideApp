@@ -55,10 +55,23 @@ adb forward tcp:8750 tcp:8750
 curl http://127.0.0.1:8750/state
 ```
 
+The [3D treadmill view](../tools/treadmill-view/README.md) reads this.
+
 `seq` stops rising if the app stops talking to the board.
 
 ## What it can't tell you
 
-The pretend board follows what is recorded for a C 1750 with a FitPro 1 board: 1.6 to 20 km/h and −3 to 12%. How quickly the belt and deck respond, the calories and the heart rate are made up. It doesn't copy a FitPro 2 (Gen 7) board, and it has no Bluetooth strap or Zwift.
+The pretend board follows what is recorded for a C 1750 with a FitPro 1 board: 1.6 to 20 km/h and −3 to 12%. The calories and the heart rate are made up. It doesn't copy a FitPro 2 (Gen 7) board, and it has no Bluetooth strap or Zwift.
+
+How quickly it responds comes from reviewers' timings. None is confirmed to be the 2019 model (NTL14119), and no one has timed this console's own machine:
+
+| | Rate | Where it comes from |
+|---|---|---|
+| Belt speeding up | 1.2 km/h per second | 1 to 12 mph in about 15 s ([Treadmill Review Guru](https://www.treadmillreviewguru.com/nordictrack-commercial-1750-treadmill-review/)), and 15 to 20 s from lowest to highest speed ([BarBend](https://barbend.com/nordictrack-1750-treadmill-review/)). Another review found it slower. |
+| Belt stopping | 2.8 km/h per second | 6 mph to a standstill in about 3.4 s with the safety key ([Garage Gym Reviews](https://garagegymreviews.com/nordictrack-commercial-1750-review)). Using it for PAUSE and STOP is an assumption. |
+| Belt slowing down | 2.5 km/h per second | An estimate: the figure STRIDE already uses. |
+| Deck | 0.8% per second | Highest incline to level in about 15 s (BarBend), taken as 12%. Using it going up is an assumption. |
+
+In a guided workout the deck also waits for STRIDE, which moves it 1% every 3 seconds.
 
 Something working here is not proof that it is safe on a belt. Follow [SAFETY.md](../SAFETY.md) and test on an empty belt first.

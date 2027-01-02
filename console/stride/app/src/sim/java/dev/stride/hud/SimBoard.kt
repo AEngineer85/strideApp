@@ -11,8 +11,9 @@ package dev.stride.hud
  *  - ActualKph reads 0 at every speed, and Distance counts whole metres;
  *  - the safety key stops the belt and reports mode 8.
  *
- * How fast the belt and deck respond, the calories and the heart rate are made
- * up. Passing here says nothing about how a real belt behaves.
+ * How fast the belt and deck respond comes from timings published for other
+ * 1750s, see below. The calories and the heart rate are made up. Passing here
+ * says nothing about how a real belt behaves.
  */
 class SimBoard(private val now: () -> Long) {
 
@@ -22,11 +23,26 @@ class SimBoard(private val now: () -> Long) {
         const val MIN_GRADE = -3.0
         const val MAX_GRADE = 12.0
 
-        // Made up, per second.
-        private const val BELT_UP = 1.5
-        private const val BELT_DOWN = 3.0
-        private const val BELT_STOP = 5.0
-        private const val DECK = 0.5
+        /*
+         * Response rates, per second. Reviewers' timings of 1750s, none of them
+         * confirmed to be the 2019 NTL14119, spread evenly over the change
+         * because nobody published a curve. Replace them with stopwatch times
+         * from the real machine when there are some.
+         */
+        /** 1 to 12 mph in about 15 s (treadmillreviewguru.com); 15 to 20 s from
+         *  lowest to highest (barbend.com). One other review is slower: 2 to
+         *  8 mph in about 14 s (bigguytreadmillreview.com). */
+        const val BELT_UP = 1.2
+        /** Not measured anywhere. MainActivity.BELT_DOWN_KPH_PER_SEC's figure. */
+        const val BELT_DOWN = 2.5
+        /** 6 mph to a standstill in 3.4 s after pulling the key
+         *  (garagegymreviews.com). Using it for PAUSE too is an assumption. */
+        const val BELT_STOP = 2.8
+        /** Highest incline down to level in about 15 s (barbend.com), taken as
+         *  12 to 0 %. Using it going up too is an assumption. */
+        const val DECK = 0.8
+
+        // Made up.
         private const val PULSE_RATE = 1.5
 
         private const val MAX_STEP_SEC = 0.1
