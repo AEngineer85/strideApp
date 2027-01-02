@@ -38,6 +38,10 @@ open console/stride/app/src/main/assets/ui/vista.html
 
 They have to run on Chromium 51, the web engine on Android 7 consoles. Avoid `??`, `?.` and flexbox `gap`.
 
+## Run the whole app without a treadmill
+
+`./run.sh sim` puts STRIDE with a pretend motor board on an Android emulator. See [docs/SIMULATOR.md](docs/SIMULATOR.md).
+
 ## If your change can move the belt
 
 Someone is standing on it.

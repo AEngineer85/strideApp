@@ -40,7 +40,7 @@ Added in [#1](https://github.com/AEngineer85/strideApp/pull/1). How to use it: [
 
 **Can it move the belt or the deck?** No. It only reads the simulator's state, and refuses anything not marked as simulated.
 
-**Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. It has been opened beside the real simulator on a Mac, but nobody has confirmed yet that it follows a workout there.
+**Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. Beside the real simulator on a Mac, it showed the same speed and incline as the app during a workout. That was checked from still pictures, not for smoothness.
 
 ## Your own heart rate zones
 
@@ -252,3 +252,19 @@ Added in [#14](https://github.com/AEngineer85/strideApp/pull/14). How to use it 
 **Where it came from.** The workouts, the editor and the three presets are from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp). Speed changes within a phase and skipping to the next one were first in [Scott-Ain's](https://github.com/Scott-Ain/strideApp). Theirs also has phases measured in distance and a faster deck, which this leaves out. The screens were redrawn for the seven interfaces.
 
 **Tested on.** Unit tests, all seven interfaces in a desktop browser, and the simulator's pretend belt: phases, PAUSE and RESUME partway through a change, NEXT PHASE, a speed press, taking the speed to a stop, the safety key, and finishing at speed. Not yet on a treadmill: try it on an empty belt first.
+
+## Simulator, for trying STRIDE without a treadmill
+
+Added in [#2](https://github.com/AEngineer85/strideApp/pull/2). Setup and use are in [SIMULATOR.md](SIMULATOR.md).
+
+**What it does.** A separate version of the app, **STRIDE Simulator**, runs on an Android emulator and talks to a pretend motor board instead of a treadmill. Everything above the board is the real app. A yellow strip above it stands in for the parts that aren't on the screen: the safety key, the console's own stop and speed buttons, and the heart-rate grips.
+
+**Telling the two apart.** `console/stride/check-apk.sh` reads an app file and says whether it's the treadmill or the simulator version. `run.sh` makes the same check before it installs.
+
+**What it saves.** Workouts are saved as usual (Guest workouts aren't), in the simulator's own storage on the emulator. It also reports the pretend belt's speed and incline at `/state` on the emulator, for other programs to read. It takes no commands there.
+
+**Good to know.** The belt and deck respond at rates taken from reviewers' timings of other 1750s, with estimates where nobody has published one; [SIMULATOR.md](SIMULATOR.md#what-it-cant-tell-you) lists each. The calories and the heart rate are made up. Something working here isn't proof that it's safe on a belt.
+
+**Can it move the belt or the deck?** The simulator can't: it has no code that opens a motor board. In the treadmill version the belt and deck commands are unchanged, but the USB code moved to its own folder.
+
+**Tested on.** Unit tests, and a casual workout from start to summary in an Android 9 emulator, in the Original interface. On a Mac, a short run measured the belt and deck responding at the rates in SIMULATOR.md, and the belt stopping when the pretend safety key was pulled. Not yet on a treadmill.

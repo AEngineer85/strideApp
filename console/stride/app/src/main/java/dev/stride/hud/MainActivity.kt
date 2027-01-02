@@ -937,7 +937,7 @@ class MainActivity : Activity() {
             if (intent.action != ACTION_USB_PERMISSION) return
             // Ask the manager rather than trust the extras alone, so a reply
             // that arrives without them still gets the right answer.
-            val device: UsbDevice? = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            val device: BoardDevice? = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
                 ?: conn.findDevice()
             val took = if (askedUsbAt > 0L) SystemClock.elapsedRealtime() - askedUsbAt else -1L
             askedUsbAt = 0L
@@ -3413,7 +3413,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun requestUsb(device: UsbDevice) {
+    private fun requestUsb(device: BoardDevice) {
         // Must be MUTABLE on API 31+: UsbManager fills in EXTRA_DEVICE
         // and EXTRA_PERMISSION_GRANTED on reply, and an immutable
         // intent arrives with neither (reading as denied).
@@ -3424,7 +3424,7 @@ class MainActivity : Activity() {
         Log.i(TAG, "usb: asking for permission to use the board (${device.deviceName})")
         askedUsbAt = SystemClock.elapsedRealtime()
         runOnUiThread {
-            (getSystemService(Context.USB_SERVICE) as UsbManager).requestPermission(device, pi)
+            conn.requestPermission(device, pi)
         }
     }
 
@@ -3466,7 +3466,7 @@ class MainActivity : Activity() {
         if (!running) acquireBoard()
     }
 
-    private fun start(device: UsbDevice) {
+    private fun start(device: BoardDevice) {
         if (running) return
         val err = conn.open(device)
         // Permission alone does not mean we claimed the interface. A successful
