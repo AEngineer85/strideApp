@@ -1484,7 +1484,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun removePerson(name: String): String {
-            cfg.person(name)?.let { phoneLink.forgetPerson(it.id) }
+            cfg.person(name)?.let {
+                phoneLink.forgetPerson(it.id)
+                strava.unlink(it.id)
+            }
             cfg.savePeople(cfg.people().filterNot { it.name == name })
             // Whoever is mid-walk keeps walking; only the list changed.
             Log.i(TAG, "settings: removed $name")
@@ -1515,6 +1518,21 @@ class MainActivity : Activity() {
             Log.i(TAG, "settings: age for $name -> ${if (clean > 0) "$clean" else "not given"}")
             return cfg.json().toString()
         }
+
+        // --- Strava, per person. Tokens and the app's secret never cross this bridge. ---
+        @JavascriptInterface fun stravaStatus(personId: String): String =
+            strava.status(personId).put("open", stravaSetup.isOpen()).toString()
+
+        /** Open the page a phone links from — see StravaSetup. Never mid-walk. */
+        @JavascriptInterface fun stravaOpen(personId: String): String = when {
+            cfg.personById(personId) == null -> JSONObject().put("error", "No such person.")
+            session != Session.WELCOME && session != Session.SUMMARY ->
+                JSONObject().put("error", "Finish the workout first.")
+            else -> stravaSetup.open(personId)
+        }.toString()
+
+        @JavascriptInterface fun stravaClose() = stravaSetup.close()
+        @JavascriptInterface fun stravaUnlink(personId: String) = strava.unlink(personId)
 
         /**
          * Set where somebody's zones come from. [max] is their measured maximum
@@ -1979,7 +1997,10 @@ class MainActivity : Activity() {
 
     private val timeChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_TIME_CHANGED) history.recoverDates()
+            if (intent.action == Intent.ACTION_TIME_CHANGED) {
+                history.recoverDates()
+                strava.kick()
+            }
         }
     }
 
@@ -1988,6 +2009,25 @@ class MainActivity : Activity() {
 
     /** Stride Companion over wifi — see PhoneLink. */
     private val phoneLink by lazy { PhoneLink(this, PhoneHost(), walkTrace) }
+
+    /** Each person's own Strava account, and the walks waiting for it — see StravaLink. */
+    private val strava by lazy {
+        val boot = android.provider.Settings.Global.getInt(
+            contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+        StravaLink(java.io.File(filesDir, "strava"), StravaApi(), object : StravaLink.Clock {
+            override fun now() = System.currentTimeMillis()
+            override fun uptime() = SystemClock.elapsedRealtime()
+            override fun boot() = boot
+        }, pretend = packageName.endsWith(".sim")) { Log.i("StrideStrava", it) }
+    }
+    private val stravaSetup by lazy {
+        StravaSetup(strava, { cfg.personById(it)?.name }, { Log.i("StrideStrava", it) })
+    }
+
+    /** The console often finishes a walk, or boots, before the wifi is there. */
+    private val networkBack = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) = strava.kick()
+    }
 
     /** The page's bridge, kept so native code can call it too (the pairing dialog wakes the screen). */
     private val bridge by lazy { Bridge() }
@@ -2529,24 +2569,31 @@ class MainActivity : Activity() {
             plan = planName,
         ), startUptimeMs = sessionStartedUptime)
         if (earned.isNotEmpty()) Log.i(TAG, "achievements: ${earned.joinToString("; ")}")
-        // Kept for the walker's phone on the same terms History keeps it:
+        // Kept for the walker's phone and their Strava on the same terms History keeps it:
         // a named walker and a walk long enough to be one.
-        if (cfg.phoneLink() &&
-            sessionDistance >= History.MIN_DISTANCE_M && accumulatedMs / 1000.0 >= History.MIN_ELAPSED_S) {
-            walkTrace.finish(
-                personId = cfg.person(walker)?.id ?: "",
-                startedAtMs = sessionStartWall(),
-                nowUptimeMs = SystemClock.elapsedRealtime(),
-                activeS = accumulatedMs / 1000.0,
-                distanceM = sessionDistance,
-                climbM = elevation.gainM,
-                descentM = elevation.lossM,
-                boardKcal = sessionCalories,
-                avgHr = avgPulseNow(),
-                maxHr = maxPulse,
-                plan = planName,
-                machine = MACHINE_NAME,
-            )
+        val walkerId = cfg.person(walker)?.id ?: ""
+        try {
+            if ((cfg.phoneLink() || strava.linked(walkerId)) &&
+                sessionDistance >= History.MIN_DISTANCE_M && accumulatedMs / 1000.0 >= History.MIN_ELAPSED_S) {
+                walkTrace.finish(
+                    personId = walkerId,
+                    startedAtMs = sessionStartWall(),
+                    nowUptimeMs = SystemClock.elapsedRealtime(),
+                    activeS = accumulatedMs / 1000.0,
+                    distanceM = sessionDistance,
+                    climbM = elevation.gainM,
+                    descentM = elevation.lossM,
+                    boardKcal = sessionCalories,
+                    avgHr = avgPulseNow(),
+                    maxHr = maxPulse,
+                    plan = planName,
+                    machine = MACHINE_NAME,
+                    forPhone = cfg.phoneLink(),
+                )?.let { strava.add(walkerId, it, sessionStartedUptime) }
+            }
+        } catch (e: Exception) {
+            // Below here the belt may still be waiting for its stop.
+            Log.w(TAG, "walk not kept for phone or Strava (${e.message})")
         }
         // If no 98% plan summary ran (free run or early finish), generate a local closing line now.
         if (summaryLine.isEmpty()) {
@@ -2989,6 +3036,11 @@ class MainActivity : Activity() {
         setContentView(web)
         web.loadUrl(assetFor(ui))
         applyPhoneLink()
+        strava.kick()
+        try {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager)
+                .registerDefaultNetworkCallback(networkBack)
+        } catch (e: Exception) { Log.w(TAG, "strava: no network callback (${e.message})") }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -4664,6 +4716,12 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         running = false
         phoneLink.stop()
+        stravaSetup.close()
+        strava.stop()
+        try {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager)
+                .unregisterNetworkCallback(networkBack)
+        } catch (_: Exception) {}
         pairDialog?.dismiss()
         mainHandler.removeCallbacks(deepSleepRunnable)
         ftms.stop()

@@ -803,6 +803,7 @@
         // knows? Somebody with no link is not broken — they simply only exist
         // here, and saying so is better than leaving it to be guessed.
         bits.push(p.ha_person ? 'linked' : 'console only');
+        if (stravaOf(p).linked) bits.push('Strava');
         c.innerHTML = '<div class="sx-av">' + global.STRIDE.esc(p.name.charAt(0).toUpperCase()) + '</div>' +
                       '<div class="sx-pn">' + global.STRIDE.esc(p.name) + '</div>' +
                       '<div class="sx-pd">' + bits.join(' · ') + '</div>';
@@ -858,6 +859,134 @@
       // Straight into the keyboard — the only reason to be on this screen is
       // to type a name.
       openKeyboard(input);
+    }
+
+    /* --- Strava, one account per person ---
+
+       The console never sees a Strava password. It shows a code, a phone signs
+       in, and this page asks the console every tick whether that has happened. */
+    function stravaOf(p) {
+      if (!has('stravaStatus')) return {};
+      try { return JSON.parse(bridge().stravaStatus(p.id)) || {}; } catch (e) { return {}; }
+    }
+
+    function drawQr(rows) {
+      var quiet = 4, n = rows.length + quiet * 2, px = Math.max(4, Math.floor(260 / n));
+      var c = document.createElement('canvas');
+      c.width = c.height = n * px;
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#000';
+      rows.forEach(function (r, y) {
+        for (var x = 0; x < r.length; x++) {
+          if (r.charAt(x) === '1') g.fillRect((x + quiet) * px, (y + quiet) * px, px, px);
+        }
+      });
+      c.style.cssText = 'flex:none;border-radius:12px;margin-right:28px';
+      return c;
+    }
+
+    function stravaBox(p) {
+      var esc = global.STRIDE.esc;
+      var box = el('div');
+      // Its row is the last child of this box, so the list's own line is missing.
+      box.style.borderBottom = '1px solid rgba(30,48,104,.6)';
+      var showing = '';     // what is drawn, so a tick only redraws a change
+      var linking = null;   // what stravaOpen gave, while the code is up
+
+      function start() {
+        var o = {};
+        try { o = JSON.parse(bridge().stravaOpen(p.id)); } catch (e) {}
+        if (!o.url) { draw(o.error || 'The link page could not open.'); return; }
+        linking = o;
+        steps();
+      }
+
+      /* What to do, beside the code. The first person also has to make the
+         Strava app, and the list moves on by itself once that is saved. */
+      function steps() {
+        var o = linking, name = esc(p.name);
+        var first = !(linking.app = !!stravaOf(p).app);
+        var list = first ? [
+          'Scan the code with your phone. It must be on the same wifi as the treadmill.',
+          'The phone shows what to enter on Strava\'s website. Strava calls this making an app, but there is nothing to install.',
+          'Strava gives you a Client ID and a Client Secret. Copy both into the phone page and press <b>Save</b>.',
+          'Press <b>Connect with Strava</b> and approve. Leave the box about uploading ticked.'
+        ] : [
+          'Scan the code with ' + name + '\'s phone, or carry on there if it is already open. It must be on the same wifi as the treadmill.',
+          'Press <b>Connect with Strava</b> and sign in as ' + name + '.',
+          'Leave the box about uploading ticked, and approve.'
+        ];
+        box.innerHTML = '';
+        var r = el('div', 'sx-row');
+        r.appendChild(drawQr(o.qr));
+        var t = el('div', 'sx-lbl');
+        t.appendChild(el('div', 'sx-n', first ? 'Set up Strava, once for this treadmill' : 'Link ' + name + ' to Strava'));
+        t.appendChild(el('div', 'sx-d', first
+          ? 'About 5 minutes. Whoever does this needs a Strava subscription.'
+          : 'This screen changes to Linked by itself.'));
+        list.forEach(function (text, i) {
+          var line = el('div', '', (i + 1) + '. ' + text);
+          line.style.cssText = 'margin-top:10px;font-size:18px;line-height:1.35;color:#eaf0ff';
+          t.appendChild(line);
+        });
+        var at = el('div', 'sx-ro', 'No camera? Open ' + esc(o.url));
+        at.style.marginTop = '14px';
+        t.appendChild(at);
+        t.appendChild(el('div', 'sx-d', 'The page stays open for ' + o.minutes + ' minutes.'));
+        r.appendChild(t);
+        r.appendChild(press(el('button', 'sx-pill', 'CANCEL'), function () {
+          linking = null;
+          try { bridge().stravaClose(); } catch (e) {}
+          draw();
+        }));
+        box.appendChild(r);
+      }
+
+      function draw(problem) {
+        var s = stravaOf(p);
+        var bits;
+        showing = JSON.stringify(s);
+        box.innerHTML = '';
+        if (s.linked && !s.relink) {
+          bits = ['Linked' + (s.athlete ? ' as ' + esc(s.athlete) : '') + '. Workouts go to Strava when they finish.'];
+          if (s.waiting) bits.push(s.waiting + (s.waiting === 1 ? ' workout is' : ' workouts are') + ' waiting to send.');
+          else if (s.last) bits.push(esc(s.last));
+        } else if (s.relink) {
+          bits = ['Strava needs ' + esc(p.name) + ' to link again. ' +
+            (s.waiting ? 'Workouts waiting will send after that.' : '')];
+        } else {
+          bits = ['Send ' + esc(p.name) + '\'s workouts to their own Strava account.'];
+          if (!s.app) bits.push('The first time takes about 5 minutes and needs a Strava subscription. The steps are on the next screen.');
+        }
+        if (problem) bits = [esc(problem)];
+        var ctl = el('div');
+        if (!s.linked || s.relink) {
+          ctl.appendChild(press(el('button', 'sx-pill sx-go', s.relink ? 'LINK AGAIN' : 'LINK STRAVA'), start));
+        }
+        if (s.linked) {
+          var off = press(el('button', 'sx-pill sx-warn', 'UNLINK'), function () {
+            try { bridge().stravaUnlink(p.id); } catch (e) {}
+            draw(); drawPeople();
+          });
+          if (s.relink) off.style.marginLeft = '14px';
+          ctl.appendChild(off);
+        }
+        box.appendChild(row('Strava', bits.join(' '), ctl));
+      }
+
+      pane.sxTick = function () {
+        if (!box.parentNode || !detail.contains(box)) { pane.sxTick = null; return; }
+        var s = stravaOf(p);
+        if (linking) {
+          if (s.open) { if (!!s.app !== linking.app) steps(); return; }
+          linking = null;                    // linked, or the page timed out
+          draw(s.linked && !s.relink ? '' : 'The link page closed before Strava was linked. Try again.');
+          drawPeople();
+        } else if (JSON.stringify(s) !== showing) draw();
+      };
+      draw();
+      return box;
     }
 
     /* The zone editor takes the whole pane: five rows and a scale do not fit
@@ -934,6 +1063,7 @@
           try { S = JSON.parse(bridge().setPersonFlag(p.name, 'publish', on)); } catch (e) {}
           p.publish = on; drawPeople();
         })));
+      if (has('stravaStatus')) detail.appendChild(stravaBox(p));
       detail.appendChild(row('Start as ' + global.STRIDE.esc(p.name),
         'Assume this person when the belt starts without anyone tapping a name.',
         press(el('button', 'sx-pill', 'MAKE DEFAULT'), function () {
@@ -1563,6 +1693,7 @@
   function close() {
     if (!shadowHost) return;
     closeKeyboard();
+    if (has('stravaClose')) { try { bridge().stravaClose(); } catch (e) {} }
     shadowHost.style.display = 'none';
     if (poll) { clearInterval(poll); poll = null; }
     // The host document may be showing something this screen just changed —
