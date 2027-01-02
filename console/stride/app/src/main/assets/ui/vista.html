@@ -262,10 +262,13 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
   text-shadow:0 2px 8px rgba(10,8,40,.9)}
 .sum .card{position:absolute;top:198px;width:384px;min-height:112px;max-height:326px;overflow:hidden;padding:18px 20px;border-radius:22px;background:var(--glass)}
 .sum .card .kk{font-size:16px;font-weight:800;letter-spacing:.05em;color:#e0dbef}
-.sum .hr{margin-top:4px;font-size:32px;font-weight:800}
-.sum .hr small{font-size:17px;color:var(--dim);margin:0 16px 0 5px}
+.sum .hr{margin-top:4px;font-size:32px;font-weight:800;white-space:nowrap}
+.sum .hr small{font-size:17px;color:var(--dim);margin:0 5px 0 4px}
+.ztag{display:inline-block;font-size:15px;min-width:10px;margin-right:8px;vertical-align:middle;position:relative;top:-2px}
+#hrTopZone{font-size:18px;margin-left:11px;vertical-align:middle;position:relative;top:-2px}
+#hrZone{font-size:20px;margin-left:12px;vertical-align:middle;position:relative;top:-3px}
 .zrow{display:flex;align-items:center;height:36px;font-size:17px}
-.zrow .zn{width:104px}
+.zrow .zn{width:122px;white-space:nowrap}
 .zrow .zt{flex:1;height:16px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden}
 .zrow .zf{height:16px;border-radius:8px}
 .zrow .zv{width:66px;text-align:right}
@@ -364,7 +367,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
 <div class="screen" id="scLive">
   <div class="top" style="left:28px" id="tagLeft">&mdash;</div>
   <div class="badge" id="badge">WORKING OUT</div>
-  <div class="top" style="right:28px" id="hrTop"><span class="heart" id="heart">&#9829;</span> <span id="hrTopN"></span> bpm</div>
+  <div class="top" style="right:28px" id="hrTop"><span class="heart" id="heart">&#9829;</span> <span id="hrTopN"></span> bpm<span id="hrTopZone" style="display:none"></span></div>
 
   <div class="seg" id="seg"><b id="segName">&mdash;</b><span id="segMeta">&mdash;</span></div>
   <div class="warm" id="warm"><div class="n" id="warmTitle">Warm up</div><div class="c" id="warmClock">0:00</div><div class="m" id="warmNote"></div></div>
@@ -393,7 +396,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
     <div class="stat" style="left:606px"><div class="k">DISTANCE</div><div class="v"><span id="dist">0.00</span><small data-u="dist">km</small></div></div>
     <div class="stat" style="left:782px"><div class="k">CLIMBED</div><div class="v"><span id="climb">0</span><small>m</small></div></div>
     <div class="stat" style="left:926px"><div class="k">CALORIES</div><div class="v"><span id="cals">0</span><small>kcal</small></div></div>
-    <div class="stat" style="left:1096px"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span><small id="hrU">bpm</small></div></div>
+    <div class="stat" style="left:1096px"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span><small id="hrU">bpm</small><span id="hrZone" style="display:none"></span></div></div>
   </div>
 
   <div class="controls">
@@ -1010,6 +1013,9 @@ window.render = function(raw) {
   $('cals').textContent    = nf(s.session.calories);
   $('climb').textContent   = Math.round(upM);
   renderHeart(s.session.pulse);
+  STRIDE.zoneTag($('hrTopZone'), s.session.pulse, s.session.hrZones);
+  STRIDE.zoneTag($('hrZone'), s.session.pulse, s.session.hrZones, true);
+  $('hrU').style.display = $('hrZone').innerHTML ? 'none' : '';
 
   const lamps = $('btnFan').querySelectorAll('.lamp');
   /* Three speeds, then a blue one for AUTO, lit by itself: the board picks the speed. */
@@ -1102,11 +1108,12 @@ function renderSummary(s) {
   $('sumInc').textContent = s.session.maxIncline.toFixed(1);
 
   const avg = s.session.avgPulse, peak = s.session.maxPulse, rows = STRIDE.zoneRows(s.session.zones);
-  $('sumHr').innerHTML = avg > 0 ? avg + '<small>average</small>' + peak + '<small>peak</small>' : '';
+  const tag = bpm => '<span class="ztag">' + STRIDE.zoneHtml(bpm, s.session.hrZones, true) + '</span>';
+  $('sumHr').innerHTML = avg > 0 ? avg + '<small>average</small>' + tag(avg) + peak + '<small>peak</small>' + tag(peak) : '';
   $('sumZones').innerHTML = rows.map(r => '<div class="zrow"><div class="zn">' + STRIDE.esc(r.name) + '</div><div class="zt"><div class="zf" style="width:' +
     (r.share * 100).toFixed(1) + '%;background:' + r.colour + '"></div></div><div class="zv">' + Math.round(r.secs / 60) + ' min</div></div>').join('');
   $('sumZonesNone').textContent = rows.length ? '' : avg > 0
-    ? 'Add your age in Settings to see time in each zone.' : 'No heart rate recorded for this workout.';
+    ? STRIDE.NO_ZONES : 'No heart rate recorded for this workout.';
 
   const best = s.session.achievements.slice(0, 4);
   $('sumSvg').style.display = planned ? '' : 'none';

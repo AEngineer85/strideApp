@@ -181,7 +181,12 @@ button{-webkit-tap-highlight-color:rgba(0,0,0,0);outline:none}
   position:absolute;left:0;right:0;top:566px;height:92px;
   display:flex;align-items:center;justify-content:center;
 }
-.metric{display:flex;flex-direction:column;align-items:center;min-width:150px;margin:0 0;width:220px}
+.metric{display:flex;flex-direction:column;align-items:center;min-width:150px;margin:0 0;width:190px}
+/* Wider than its neighbours to hold the zone label; the three dividers in
+   #frameTray are drawn to match. */
+.metric.hr{width:310px}
+.metric.hr .v{white-space:nowrap}
+#hrZone{font-size:20px;margin-left:12px;vertical-align:middle;position:relative;top:-3px}
 .metric .k{
   font-size:13px;letter-spacing:.2em;text-transform:uppercase;
   color:#8fb0da;margin-bottom:6px;
@@ -490,7 +495,7 @@ button.pulse{animation:pulse .9s ease-out 2}
   <path d="M530 584V642M640 584V642M750 584V642" stroke="none"/>
   <path d="M52 604H98L118 588H172M52 622H128L140 610H158M1228 604H1182L1162 588H1108M1228 622H1152L1140 610H1122" fill="none" stroke="#3d6fa8" stroke-width="1.3" opacity=".75"/>
   <path d="M49 601h6v6h-6zM49 619h6v6h-6zM1225 601h6v6h-6zM1225 619h6v6h-6z" fill="#4d8fc8" opacity=".8"/>
-  <path d="M420 584V640M640 584V640M860 584V640" stroke="#4680bc" stroke-width="1" opacity=".6"/>
+  <path d="M390 584V640M580 584V640M770 584V640" stroke="#4680bc" stroke-width="1" opacity=".6"/>
   <rect x="20" y="662" width="1240" height="120" rx="14" fill="#0e1f45" fill-opacity=".75" stroke="#39659c" stroke-width="1.3"/></g>
 </svg></div>
 <div id="sweep"></div>
@@ -635,7 +640,7 @@ button.pulse{animation:pulse .9s ease-out 2}
     <div class="metric"><div class="k">Elapsed</div><div class="v" id="elapsed">0:00</div></div>
     <div class="metric"><div class="k">Distance</div><div class="v"><span id="distance">0</span><small data-u="distm">m</small></div></div>
     <div class="metric"><div class="k">Calories</div><div class="v"><span id="calories">0</span><small>kcal</small></div></div>
-    <div class="metric"><div class="k">Heart rate</div><div class="v"><span id="pulse">—</span><small>bpm</small></div></div>
+    <div class="metric hr"><div class="k">Heart rate</div><div class="v"><span id="pulse">—</span><small>bpm</small><span id="hrZone" style="display:none"></span></div></div>
   </div>
 
   <div class="controls">
@@ -1447,6 +1452,7 @@ window.render = function(s){
   $('distance').textContent = STRIDE.mi() ? STRIDE.miles(nz(s.distance)) : nf(nz(s.distance));
   $('calories').textContent = nf(nz(s.calories));
   $('pulse').textContent    = s.pulse ? s.pulse : '—';
+  STRIDE.zoneTag($('hrZone'), s.pulse, s.hrZones);
 
   // This board's reported speed and incline range, mapped onto 10 ticks each
   const lim = STRIDE.limits();
@@ -1591,7 +1597,7 @@ function renderSummary(s){
   /* Uphill only, the way a watch counts it. Feet for anyone walking in miles. */
   $('sumClimb').textContent  = nf(Math.round(nz(s.climbM) * (STRIDE.mi() ? 3.28084 : 1)));
   $('sumClimbU').textContent = STRIDE.mi() ? 'ft' : 'm';
-  $('sumNote').textContent = STRIDE.effort($('sumEffort'), nz(s.avgPulse), nz(s.maxPulse), s.zoneSecs);
+  $('sumNote').textContent = STRIDE.effort($('sumEffort'), nz(s.avgPulse), nz(s.maxPulse), s.zoneSecs, s.hrZones);
 }
 
 /* --- clock --------------------------------------------------------------- */
