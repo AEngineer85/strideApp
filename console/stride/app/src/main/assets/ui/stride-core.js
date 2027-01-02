@@ -1866,6 +1866,8 @@ function demo(opts) {
       distance: Math.round(dist), elapsed: Math.round(t),
       calories: Math.round(cals), pulse: 0, fan: q.fan ? +q.fan : 2,
       workout: 'workout', dmk: q.dmk === '1',
+      /* ?screen=summary&runaway=5.6 is a belt that won't stop. */
+      runawayKph: +q.runaway || 0,
       ramping: q.ramping || '', phaseLeft: phase === 'warmup' ? 161 : phase === 'cooldown' ? coolLeft : 0,
       phaseTotal: phase === 'warmup' ? 180 : phase === 'cooldown' ? 180 : 0, boardMode: 2,
       avgSpeed: 5.2, maxSpeed: 6.1, avgIncline: 3.4, maxIncline: 9.5,

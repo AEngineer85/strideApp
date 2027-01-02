@@ -198,6 +198,9 @@ data class Snapshot(
      *  one is "the board is not answering", the other is "the board wants us to
      *  authenticate and we are doing it". */
     val boardLocked: Boolean = false,
+    /** Belt speed while it is moving and should not be, km/h; 0 when all is
+     *  well. Puts the full-screen alarm up. See [CoastGrace]. */
+    val runawayKph: Double = 0.0,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -272,6 +275,7 @@ data class Snapshot(
         append("\"boardMode\":$boardMode,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
+        append("\"runawayKph\":${"%.1f".format(runawayKph)},")
         append("\"avgSpeed\":${"%.1f".format(avgSpeed)},")
         append("\"maxSpeed\":${"%.1f".format(maxSpeed)},")
         append("\"avgIncline\":${"%.1f".format(avgIncline)},")

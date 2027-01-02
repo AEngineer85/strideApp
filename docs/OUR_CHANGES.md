@@ -90,3 +90,27 @@ The VO2 max figure is an estimate from heart rate and the textbook cost of runni
 **Where it came from.** The splits, recovery, trace and VO2 max code is [1h8fulkat's](https://github.com/1h8fulkat/strideApp), with its tests. Their version also learns how quickly each person's heart responds, which this doesn't have. The screens were redrawn for the seven interfaces.
 
 **Tested on.** Unit tests, including made-up runs with a known VO2 max, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill, and not yet with a real strap.
+
+## Belt still moving alarm
+
+Added in [#10](https://github.com/AEngineer85/strideApp/pull/10). What to do when you see it is in [SAFETY.md](../SAFETY.md#if-something-goes-wrong).
+
+**What it does.** Fills the screen with a red warning when the belt is moving and shouldn't be. It shows the belt's speed and tells you to pull the safety key, then step off. It clears when the belt stops.
+
+STRIDE already told a belt like this to stop, over and over, but only wrote it in a log and told Home Assistant. Now you can see it.
+
+**Where you see it.** Over any screen outside a workout, including the sleep screen, which it wakes. All seven interfaces.
+
+**What it saves.** Nothing new. It still adds a line to the incident log.
+
+**Good to know.**
+
+- It waits 5 to 12 seconds after a stop, longer the faster you were going, because a belt takes time to run down. If no workout came before it, it shows as soon as STRIDE sees the belt move.
+- The Home Assistant alert and the incident log now wait the same time. They used to start straight away, so an ordinary stop could be logged as an emergency.
+- It's only a warning, and it needs STRIDE running and talking to the treadmill. **The safety key is still the emergency stop.**
+
+**Can it move the belt or the deck?** No. The commands that stop the belt are the same ones, sent just as soon and just as often.
+
+**Where it came from.** The alarm is [1h8fulkat's](https://github.com/1h8fulkat/strideApp). Waiting for the belt to run down was [Scott-Ain's](https://github.com/Scott-Ain/strideApp) idea, which 1h8fulkat built on. Here the wait is 2 seconds longer and pressing STOP again doesn't restart it.
+
+**Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway. Not yet on a treadmill.

@@ -717,6 +717,14 @@ class MainActivity : Activity() {
     /** How many times we have had to re-command a stop. Reset when it takes. */
     @Volatile private var stopNags = 0
 
+    /** When a belt still moving after a stop becomes an emergency. */
+    private val coast = CoastGrace()
+
+    /** What the full-screen alarm says the belt is doing, km/h; 0 for no alarm.
+     *  Not during a workout, when a moving belt is the whole idea. */
+    private fun alarmKph(): Double =
+        if (coast.declared && !Session.isMoving(session)) maxOf(beltStillKph(), 0.1) else 0.0
+
     /** Wall clock and uptime at which the current runaway was first seen. */
     private var runawayAtWall = 0L
     private var runawayAtUptime = 0L
@@ -2340,6 +2348,7 @@ class MainActivity : Activity() {
             // ProForm 600i/PFTL79720, X22i) reject a whole multi-field frame over
             // one invalid field, which silently dropped PAUSE and left belts moving.
             stopOrder.give()
+            coast.commanded(SystemClock.elapsedRealtime())
             return nextStop()
         }
         return mapOf(FitPro.Field.KPH to targetKph)
@@ -2348,6 +2357,7 @@ class MainActivity : Activity() {
     /** Stop the belt, ahead of everything. Whatever was queued is superseded. */
     private fun orderStop() {
         pendingWrite = null
+        coast.commanded(SystemClock.elapsedRealtime())
         stopOrder.give()
     }
 
@@ -2431,7 +2441,9 @@ class MainActivity : Activity() {
         }
         stopNags++
         runawayPeakKph = maxOf(runawayPeakKph, actualKph)
-        if (stopNags == 1) {
+        // The stop below goes out regardless. This is only when to raise the alarm.
+        if (coast.moving(SystemClock.elapsedRealtime(), actualKph)) {
+            bridge.dim(false)          // it may have been asleep
             runawayAtWall = System.currentTimeMillis()
             runawayAtUptime = SystemClock.elapsedRealtime()
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
@@ -2616,6 +2628,7 @@ class MainActivity : Activity() {
         // This is the one path where no wind-down has commanded the stop
         // already, so it must be commanded here. It goes ahead of the deck.
         stopOrder.give()
+        coast.commanded(SystemClock.elapsedRealtime())
     }
 
     /**
@@ -3883,6 +3896,7 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
             holdCoolDown()
             session = Session.PAUSED
+            coast.commanded(SystemClock.elapsedRealtime())
             phaseEndsAt = 0L
             targetKph = 0.0
             // Nothing gradual survives the safety key. The belt is already
@@ -3907,6 +3921,7 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
             holdCoolDown()
             session = Session.PAUSED
+            coast.commanded(SystemClock.elapsedRealtime())
             phaseEndsAt = 0L
             if (targetKph > 0.0) pausedKph = targetKph
             targetKph = 0.0
@@ -3914,6 +3929,8 @@ class MainActivity : Activity() {
             rampTo = 0.0
             rampReason = ""
         }
+
+        if (Session.isMoving(session)) coast.running(SystemClock.elapsedRealtime(), targetKph)
 
         val rawDistance = v[FitPro.Field.DISTANCE] ?: 0.0
         val rawCalories = v[FitPro.Field.CALORIES] ?: 0.0
@@ -3935,14 +3952,17 @@ class MainActivity : Activity() {
         // merely of the field that never populates. ActualKph reading zero was
         // enough to declare the belt stopped after a single nag, which retired
         // the nag counter without anything having stopped.
-        if (beltStillKph() < STOPPED_KPH && stopNags > 0) {
+        // A workout starting ends it too: from then on the belt is meant to move.
+        if (stopNags > 0 && (beltStillKph() < STOPPED_KPH || Session.isMoving(session))) {
             Log.i(TAG, "belt confirmed stopped after $stopNags nag(s)")
-            val ran = (SystemClock.elapsedRealtime() - runawayAtUptime) / 1000
-            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
-                .format(java.util.Date(runawayAtWall))
-            recordIncident("belt stopped after ${ran}s unattended, " +
-                    "peak ${"%.1f".format(runawayPeakKph)} km/h, $stopNags nag(s)")
-            mqtt.publishRunaway(false, runawayPeakKph, stamp, ran)
+            if (coast.stopped()) {
+                val ran = (SystemClock.elapsedRealtime() - runawayAtUptime) / 1000
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date(runawayAtWall))
+                recordIncident("belt stopped after ${ran}s unattended, " +
+                        "peak ${"%.1f".format(runawayPeakKph)} km/h, $stopNags nag(s)")
+                mqtt.publishRunaway(false, runawayPeakKph, stamp, ran)
+            }
             runawayPeakKph = 0.0
             stopNags = 0
         }
@@ -4110,6 +4130,7 @@ class MainActivity : Activity() {
             } else 0.0,
             inclineAuto = inclineAuto,
             boardLocked = boardLocked,
+            runawayKph = alarmKph(),
         )
     }
 
@@ -4389,6 +4410,7 @@ class MainActivity : Activity() {
             phaseLeft = phaseLeftSec(),
             phaseTotal = if (phaseEndsAt > 0L) phaseTotalMs / 1000.0 else 0.0,
             ramping = rampingNow(),
+            runawayKph = alarmKph(),
         ))
     }
 

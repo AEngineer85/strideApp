@@ -17,6 +17,8 @@ STRIDE sets the belt speed and moves the deck while you're standing on it. Read 
 
 The key and the wall switch both work without STRIDE.
 
+If the belt is still moving after it should have stopped, STRIDE fills the screen with a red warning, **The belt is still moving**. Do the same three things. Don't wait for the warning: it needs STRIDE to be working.
+
 ## Stopping
 
 | | |
