@@ -28,6 +28,8 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 
 ## Your own heart rate zones
 
+Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
+
 **What it does.** Each person can set their own five heart rate zones, and the zone they're in now is shown beside their heart rate. Before, zones were always estimated from age, and only appeared on the summary.
 
 **Setting them.** In **Settings > Who works out**, press a name and then EDIT ZONES. Zones can come from your age, from a maximum heart rate you've measured, or from limits you choose. You set where each zone starts, and it ends where the next one begins.
