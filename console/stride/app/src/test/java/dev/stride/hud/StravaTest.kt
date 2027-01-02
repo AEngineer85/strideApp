@@ -272,8 +272,8 @@ class StravaTest {
         clock.time = 1_262_304_000_000
         s.add("nick", walk(startedAt = 0), 400_000)
         settle { outbox() == 1 }
+        clock.bootNo++        // first: the clock being right is what lets the worker send
         clock.time = now
-        clock.bootNo++
         assertTrue(s.sendAll())
         assertEquals(0, uploads.size)
         assertTrue(s.status("nick").getBoolean("problem"))
