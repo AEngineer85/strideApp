@@ -18,13 +18,29 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 |---|---|
 | `climbM` | Total climb in metres, uphill only. |
 | `descentM` | Total descent in metres, as a positive number. |
-| `elevationM` | Height in metres relative to the start, in the second-by-second recording. That recording is kept only when the phone link is on. |
+| `elevationM` | Height in metres relative to the start, in the second-by-second recording. That recording is kept only when the phone link is on, or until Strava has it for someone who has [linked Strava](#strava-for-each-person). |
 
 **Good to know.** Workouts recorded before this keep their old figure, with uphill and downhill added together. Guest workouts still aren't recorded.
 
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and the summary screen in a desktop browser. Not yet on a treadmill.
+
+## Simulator, for trying STRIDE without a treadmill
+
+Added in [#2](https://github.com/AEngineer85/strideApp/pull/2). Setup and use are in [SIMULATOR.md](SIMULATOR.md).
+
+**What it does.** A separate version of the app, **STRIDE Simulator**, runs on an Android emulator and talks to a pretend motor board instead of a treadmill. Everything above the board is the real app. A yellow strip above it stands in for the parts that aren't on the screen: the safety key, the console's own stop and speed buttons, and the heart-rate grips.
+
+**Telling the two apart.** `console/stride/check-apk.sh` reads an app file and says whether it's the treadmill or the simulator version. `run.sh` makes the same check before it installs.
+
+**What it saves.** Workouts are saved as usual (Guest workouts aren't), in the simulator's own storage on the emulator. It also reports the pretend belt's speed and incline at `/state` on the emulator, for other programs to read. It takes no commands there.
+
+**Good to know.** The belt and deck respond at rates taken from reviewers' timings of other 1750s, with estimates where nobody has published one; [SIMULATOR.md](SIMULATOR.md#what-it-cant-tell-you) lists each. The calories and the heart rate are made up. Something working here isn't proof that it's safe on a belt.
+
+**Can it move the belt or the deck?** The simulator can't: it has no code that opens a motor board. In the treadmill version the belt and deck commands are unchanged, but the USB code moved to its own folder.
+
+**Tested on.** Unit tests, and a casual workout from start to summary in an Android 9 emulator, in the Original interface. On a Mac, a short run measured the belt and deck responding at the rates in SIMULATOR.md, and the belt stopping when the pretend safety key was pulled. Not yet on a treadmill.
 
 ## 3D treadmill view for the simulator
 
@@ -68,18 +84,27 @@ Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
 
 **Tested on.** Unit tests, and all seven interfaces and the zone editor in a desktop browser with made-up readings. Not yet in the simulator, with a real strap or on a treadmill.
 
-## Simulator, for trying STRIDE without a treadmill
+## Strava, for each person
 
-Added in [#2](https://github.com/AEngineer85/strideApp/pull/2). Setup and use are in [SIMULATOR.md](SIMULATOR.md).
+Added in [#8](https://github.com/AEngineer85/strideApp/pull/8).
 
-**What it does.** A separate version of the app, **STRIDE Simulator**, runs on an Android emulator and talks to a pretend motor board instead of a treadmill. Everything above the board is the real app. A yellow strip above it stands in for the parts that aren't on the screen: the safety key, the console's own stop and speed buttons, and the heart-rate grips.
+**What it does.** Anyone on the treadmill can link their own Strava account. After that, their workouts go to Strava when they finish, with distance, time, calories, heart rate and the climb from the incline.
 
-**Telling the two apart.** `console/stride/check-apk.sh` reads an app file and says whether it's the treadmill or the simulator version. `run.sh` makes the same check before it installs.
+**Where you see it.** **Settings → Who works out**, then tap a name. The first time, the treadmill's screen and the phone page walk you through making the Strava app and linking it, step by step. The same steps are in [USING.md](USING.md#strava).
 
-**What it saves.** Workouts are saved as usual (Guest workouts aren't), in the simulator's own storage on the emulator. It also reports the pretend belt's speed and incline at `/state` on the emulator, for other programs to read. It takes no commands there.
+**What it sends.** One file per workout, with a point for each second: time, distance, height, and heart rate if there was one. It goes up as an indoor Run or Walk, depending on whether most of the distance was at 7.5 km/h (4.7 mph) or faster. STRIDE only asks Strava for permission to add workouts, so it can't read anyone's activities. Strava works out its own climb from the heights and may show a different figure, so the treadmill's figure is also in the description.
 
-**Good to know.** The belt and deck respond at rates taken from reviewers' timings of other 1750s, with estimates where nobody has published one; [SIMULATOR.md](SIMULATOR.md#what-it-cant-tell-you) lists each. The calories and the heart rate are made up. Something working here isn't proof that it's safe on a belt.
+**What it saves.** The Strava app's ID and secret, and each person's Strava sign-in tokens, in STRIDE's private storage on the console. They are never in this repo or in a build, and the settings page is never given them. A workout waits on the console until Strava has it, so no wifi or a restart only delays it. The newest 30 are kept waiting.
 
-**Can it move the belt or the deck?** The simulator can't: it has no code that opens a motor board. In the treadmill version the belt and deck commands are unchanged, but the USB code moved to its own folder.
+**What doesn't go.** Guest workouts, workouts under 3 minutes or 300 metres, workouts from before the account was linked, and any workout that started and ended before the console knew the date and was then switched off.
 
-**Tested on.** Unit tests, and a casual workout from start to summary in an Android 9 emulator, in the Original interface. On a Mac, a short run measured the belt and deck responding at the rates in SIMULATOR.md, and the belt stopping when the pretend safety key was pulled. Not yet on a treadmill.
+**Good to know.**
+
+- Linking opens a small page on your home wifi for up to 15 minutes, at an address with a random code in it. It isn't encrypted, so link on your own wifi.
+- Strava needs its own developer app for this, and the person who makes it needs a Strava subscription. It starts out linked to that person only. They can raise it to 10 people in Strava's settings.
+- The simulator marks its uploads "Simulator test" and asks Strava to make them visible only to you.
+- Strava is moving its API to a new address and [retires the old one on 1 June 2027](https://communityhub.strava.com/insider-journal-9/an-update-to-our-developer-program-13428). `API` in `StravaApi.kt` has to change before then.
+
+**Can it move the belt or the deck?** No. It is handed a workout after the workout has ended.
+
+**Tested on.** Unit tests, the settings screen in all seven interfaces in a desktop browser, and one whole workout in the simulator on Android 9: linked, recorded, kept while Strava was unreachable, then sent. All of that was against a pretend Strava. Not yet with a real Strava account, and not yet on a treadmill.

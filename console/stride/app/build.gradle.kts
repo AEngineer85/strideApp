@@ -133,6 +133,9 @@ dependencies {
     // which this app deliberately avoids.
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
 
+    // Draws the QR code on the Strava link screen. One small class, no dependencies.
+    implementation("io.nayuki:qrcodegen:1.8.0")
+
     // Local JVM unit tests. FitPro is pure framing/encoding with no Android or
     // I/O deps, so its contract is testable off-device with plain JUnit.
     testImplementation("junit:junit:4.13.2")
