@@ -12,8 +12,8 @@
       "moves": true
     },
     {
-      "title": "Belt alarm",
-      "text": "A red warning fills the screen if the belt is moving when it shouldn't be. STRIDE also notices sooner that a belt has stopped.",
+      "title": "Belt alarm and buttons",
+      "text": "A red warning fills the screen if the belt is moving when it shouldn't be. Two buttons pressed close together now both count.",
       "moves": true
     },
     {
