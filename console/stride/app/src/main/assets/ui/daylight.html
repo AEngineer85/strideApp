@@ -257,6 +257,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 /* A reading that exists is a metric like the four beside it. The faint styling
    belongs to the empty state alone. */
 .tele .hr.live .k{color:var(--ink)}
+.tele .ztag{font-size:18px;margin-left:11px;vertical-align:middle;position:relative;top:-3px}
 
 /* control row: card on card. STOP is the only red key. */
 .controls{position:absolute;left:66px;top:664px;width:1148px;display:flex}
@@ -994,8 +995,11 @@ window.render = function(raw){
   const bpm = s.session.pulse;
   $('hrCell').classList.toggle('live', bpm > 0);
   const pulseEl = $('pulse');
+  // Five cells share this row, and by now the others have grown.
+  const full = s.session.elapsed >= 3600 || s.session.calories >= 1000;
   pulseEl.className = bpm > 0 ? 'v' : 'none';
-  pulseEl.innerHTML = bpm > 0 ? bpm + '<span class="u"> bpm</span>' : 'no reading';
+  pulseEl.innerHTML = bpm > 0 ? bpm + '<span class="u"> bpm</span><span class="ztag">' +
+    STRIDE.zoneHtml(bpm, s.session.hrZones, full) + '</span>' : 'no reading';
 
   $('fanLab').textContent  = STRIDE.fanLabel(s.fan);
   $('leadLab').textContent = STRIDE.leadLabel(s.phase);
@@ -1104,7 +1108,7 @@ function renderSummary(s){
   $('sumCals').textContent  = nf(s.session.calories);
   $('sumAvg').textContent   = STRIDE.spd(s.session.avgSpeed);
   $('sumClimb').textContent = Math.round(s.session.climb);
-  const noHr = STRIDE.effort($('sumEffort'), s.session.avgPulse, s.session.maxPulse, s.session.zones);
+  const noHr = STRIDE.effort($('sumEffort'), s.session.avgPulse, s.session.maxPulse, s.session.zones, s.session.hrZones);
   $('sumNote').textContent  = !noHr ? '' : s.session.climb > 60 ? 'A real hill’s worth of climbing.' : noHr;
 }
 

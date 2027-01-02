@@ -78,7 +78,15 @@ Tap your name, then **HISTORY**. You'll see your past workouts, your distance ea
 
 ### Who works out
 
-Add everyone who uses the treadmill. Each person has their own history, and chooses whether they're coached and whether their workouts go to Home Assistant. Add your age to get heart rate zones.
+Add everyone who uses the treadmill. Each person has their own history, and chooses whether they're coached and whether their workouts go to Home Assistant.
+
+**Heart rate zones** are set per person too. Press a name, then EDIT ZONES, and choose one of these:
+
+- **From age** estimates them as 220 minus your age. That can be 10 to 12 bpm out for any one person.
+- **From max heart rate** splits a maximum you've measured.
+- **My own limits** lets you set the heart rate each of the five zones starts at. Hold a button to move faster.
+
+Once they're set, your zone appears beside your heart rate, such as "Z4 Hard", during a workout and on the summary. Guests have no zones.
 
 ![Who works out](screenshots/settings-people.webp)
 
