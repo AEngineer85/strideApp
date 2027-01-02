@@ -688,15 +688,17 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
         }
 
         // 10. Cardiac drift (same speed & incline, HR crept up >= 10 bpm over 12+ min)
-        val driftMoment = checkCardiacDrift(s, now)
+        // Not in a timed workout: the pace is meant to keep changing.
+        val driftMoment = if (s.hiit == null) checkCardiacDrift(s, now) else null
         if (driftMoment != null) return driftMoment
 
         // 11. Intensity-aware HR zones (running vs walking, never nagging on hills)
         val zoneMoment = checkZones(s, now)
-        if (zoneMoment != null) return zoneMoment
+        // Nor is anybody told to hurry through a rest.
+        if (zoneMoment != null && !(s.hiit != null && zoneMoment.kind == "zone_low")) return zoneMoment
 
         // 12. Pace drop (only on flat/gentle ground, never during cooldown or climbs)
-        if (s.incline < 3.0 && cruiseSpeed > 2.5 && s.elapsed >= 180.0) {
+        if (s.hiit == null && s.incline < 3.0 && cruiseSpeed > 2.5 && s.elapsed >= 180.0) {
             if (s.speed < cruiseSpeed * DROP_RATIO) {
                 if (dropSince == 0L) dropSince = now
                 if (now - dropSince >= DROP_HOLD_MS) {

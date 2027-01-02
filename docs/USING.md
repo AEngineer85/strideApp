@@ -16,6 +16,22 @@ Everything here is on the treadmill's own screen.
 
 Guest workouts get a summary and aren't recorded.
 
+### Set a target
+
+For a manual run that ends by itself, press **SET A TARGET** instead of choosing a workout. Pick a time, a distance or a time of day, then press **BEGIN**. **The belt starts moving straight away.**
+
+A time or distance counts from the end of your warm-up. When you reach it, **your cool-down starts by itself**. The screen warns you first. Press **RESUME** to keep going, or **STOP** to stop now.
+
+### Timed intervals
+
+**The belt changes speed by itself in these, at every phase.** Try a new one on an empty belt first.
+
+Press **TIMED INTERVALS**, pick a workout and look through its phases. **BEGIN** starts it, and it starts with the first phase instead of a warm-up, so make that one easy.
+
+To change one, press **EDIT**. To build your own, start a new one or **COPY** one that's there. You can name each phase, set its time, speed and incline, and repeat a group for as many rounds as you like.
+
+While it runs, the screen shows the next speed and warns you for the last 10 seconds of each phase. **NEXT PHASE** moves on early. If you change the speed yourself, it stays until the next phase. If you take it down to a stop, the workout pauses.
+
 ## Routes
 
 Run the hills from somewhere real. You need the treadmill on Wi-Fi to fetch a route. After that it stays on the treadmill and works without internet.
@@ -43,6 +59,12 @@ Or pick one from the [community routes](https://theidea.works/stride/routes/comm
 
 The deck follows the route and you set the speed. Hills steeper than 12% up or 3% down are eased, because that's past what most treadmills can tilt.
 
+### Race your best
+
+Finish a route once and STRIDE remembers your time. Run it again and the screen shows how far ahead or behind you are, such as **12 s ahead of best**. One way and there-and-back each have their own best.
+
+### Take a route off
+
 To take a route off, go to **ADD OR REMOVE** and press **REMOVE** twice. The code still works if you want it back.
 
 Your GPS track never leaves your browser. The website keeps the route's name, its hills, and the city if you add one. A route you don't share is deleted from the website after 30 days, and stays on any treadmill that already has it.
@@ -61,6 +83,12 @@ Your GPS track never leaves your browser. The website keeps the route's name, it
 The summary shows your time, distance, calories and climb. Climb counts uphill only, so coming back down doesn't take it away. If you wore a heart rate strap you'll also see your average and peak, and your time in each zone.
 
 ![A summary with heart rate zones](screenshots/summary.webp)
+
+Press **DETAILS** for your splits, a graph of your heart rate and speed, how quickly your heart rate recovered, and an estimate of your VO2 max. The estimate needs your age and your resting heart rate, which you add in **Settings → Who works out**.
+
+### History
+
+Tap your name, then **HISTORY**. You'll see your past workouts, your distance each week, and your totals. Tap a workout to open it. Guests don't have one.
 
 ## Settings
 

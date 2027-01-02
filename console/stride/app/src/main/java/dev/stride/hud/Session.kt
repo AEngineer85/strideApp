@@ -201,6 +201,18 @@ data class Snapshot(
      *  one is "the board is not answering", the other is "the board wants us to
      *  authenticate and we are doing it". */
     val boardLocked: Boolean = false,
+    /** Belt speed while it is moving and should not be, km/h; 0 when all is
+     *  well. Puts the full-screen alarm up. See [CoastGrace]. */
+    val runawayKph: Double = 0.0,
+    /** Seconds behind your best time on this route, negative when ahead, or
+     *  null when there is none to race. See [RouteBests]. */
+    val routeBestDelta: Double? = null,
+    /** "time", "distance" or "clock" on a run with a target, and what is left
+     *  of it in seconds or metres. See [RunTarget]. */
+    val target: String = "",
+    val targetLeft: Double = 0.0,
+    /** A timed interval workout in progress, or null. See [HiitRun]. */
+    val hiit: Timed? = null,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -241,6 +253,9 @@ data class Snapshot(
      * raw into this object produces JSON the HUD cannot parse — a blank screen
      * for the rest of the walk, from one apostrophe.
      */
+    /** Seconds [left] in this phase, then what comes [next], blank for nothing. */
+    data class Timed(val left: Double, val next: String, val nextKph: Double)
+
     private fun esc(s: String): String = buildString(s.length) {
         for (c in s) when {
             c == '"' -> append("\\\"")
@@ -275,6 +290,10 @@ data class Snapshot(
         append("\"boardMode\":$boardMode,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
+        append("\"hiit\":${hiit?.let { "{\"left\":${Math.round(it.left)},\"next\":\"${esc(it.next)}\",\"kph\":${Math.round(it.nextKph * 1000) / 1000.0}}" } ?: "null"},")
+        append("\"target\":\"$target\",\"targetLeft\":${Math.round(targetLeft)},")
+        append("\"routeBestDelta\":${routeBestDelta?.let { Math.round(it) } ?: "null"},")
+        append("\"runawayKph\":${"%.1f".format(runawayKph)},")
         append("\"avgSpeed\":${"%.1f".format(avgSpeed)},")
         append("\"maxSpeed\":${"%.1f".format(maxSpeed)},")
         append("\"avgIncline\":${"%.1f".format(avgIncline)},")

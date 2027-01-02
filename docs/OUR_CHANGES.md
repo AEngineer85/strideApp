@@ -92,3 +92,163 @@ Added in [#8](https://github.com/AEngineer85/strideApp/pull/8).
 **Can it move the belt or the deck?** No. It is handed a workout after the workout has ended.
 
 **Tested on.** Unit tests, the settings screen in all seven interfaces in a desktop browser, and one whole workout in the simulator on Android 9: linked, recorded, kept while Strava was unreachable, then sent. All of that was against a pretend Strava. Not yet with a real Strava account, and not yet on a treadmill.
+
+## Noticing that the belt has stopped
+
+Added in [#13](https://github.com/AEngineer85/strideApp/pull/13).
+
+**What it does.** Fixes a fault, also in the original app, where STRIDE could go on believing a stopped belt was moving until it was restarted. It happened when the belt stopped at an unlucky point within a metre, for example after the safety key was pulled. While it lasted, STRIDE kept sending stop commands, didn't level the deck, and recorded that the belt was running unattended.
+
+**How it works now.** Outside a workout, STRIDE decides the belt has stopped once it has gone 4 seconds without adding a metre. At 1.6 km/h (1 mph) a belt adds one every 2.25 seconds.
+
+**What it saves.** Nothing new. The incident log no longer gets these long false entries, but a stop that takes a few seconds can still be recorded as a short one.
+
+**Can it move the belt or the deck?** It adds no commands. STRIDE now stops repeating the stop once the belt is still, and then levels the deck if that was due. Before, the deck could stay tilted.
+
+**Tested on.** Unit tests, including a stop at many different points within a metre. In the simulator's Original interface, the old version got stuck after one of three safety key stops, for 57 seconds and with the deck still tilted. The fixed version cleared in about 4 seconds on all three of its stops, and the deck levelled. Not yet on a treadmill.
+
+## Run history
+
+Added in [#7](https://github.com/AEngineer85/strideApp/pull/7). How to use it is in [USING.md](USING.md#history).
+
+**What it does.** Shows one person's past workouts: a list, how far they went in each of the last ten weeks, and totals for this week, the last 30 days and everything saved. Tap a workout to open its figures. STRIDE already saved these, but there was no screen to see them on.
+
+**Where you see it.** A **HISTORY** button beside BACK, once you've picked your name. It's in all seven interfaces and takes on the look of the one you use.
+
+**What it saves.** Nothing new. It reads the record STRIDE already keeps, which holds the last 750 workouts across everyone.
+
+**Good to know.** Guests have no history, because guest workouts aren't recorded. Workouts under 3 minutes or 300 metres aren't either. One that couldn't be dated says so, and counts in the total but not in any week. If a workout starts while the screen is open, it closes.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** Ported from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), which has a history screen with weekly distance. Redrawn here for the seven interfaces.
+
+**Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill.
+
+## Detailed summary
+
+Added in [#9](https://github.com/AEngineer85/strideApp/pull/9). How to use it is in [USING.md](USING.md#afterwards).
+
+**What it does.** Opens up a workout in full:
+
+- **Splits** for each kilometre or mile: time, pace, average heart rate and climb, with the fastest picked out.
+- **Heart rate and speed** drawn across the workout, with your time in each zone. A strap that drops out leaves a gap.
+- **Recovery**: how far your heart rate fell one and two minutes into the cool-down.
+- **VO2 max**, estimated from that workout, and a trend of it on the history screen.
+
+**Where you see it.** **DETAILS** on the summary, and any workout you tap in **HISTORY**. All seven interfaces.
+
+**What it saves.**
+
+| | |
+|---|---|
+| `runs/<id>.json` | One file for each recorded workout, about 10 KB: a point every 5 seconds (wider on long ones), the splits both ways, and the recovery. Deleted when its workout drops off the end of the history. |
+| `id`, `vo2max` | Added to each workout in the history. |
+| `resting_hr` | A person's resting heart rate, if they give one in Settings. |
+
+**Good to know.** Splits stop when the cool-down starts. Workouts from before this have no splits or graphs, and say so. A guest can open DETAILS, but nothing is kept.
+
+The VO2 max figure is an estimate from heart rate and the textbook cost of running at that speed and incline. It needs an age, a resting heart rate, and ten steady minutes at 60% or more of the range between resting and maximum. It assumes an average speed of response for your heart. Use it to watch a trend, not as a measurement.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** The splits, recovery, trace and VO2 max code is [1h8fulkat's](https://github.com/1h8fulkat/strideApp), with its tests. Their version also learns how quickly each person's heart responds, which this doesn't have. The screens were redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, including made-up runs with a known VO2 max, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill, and not yet with a real strap.
+
+## Belt still moving alarm
+
+Added in [#10](https://github.com/AEngineer85/strideApp/pull/10). What to do when you see it is in [SAFETY.md](../SAFETY.md#if-something-goes-wrong).
+
+**What it does.** Fills the screen with a red warning when the belt is moving and shouldn't be. It shows the belt's speed and tells you to pull the safety key, then step off. It clears when the belt stops.
+
+STRIDE already told a belt like this to stop, over and over, but only wrote it in a log and told Home Assistant. Now you can see it.
+
+**Where you see it.** Over any screen outside a workout, including the sleep screen, which it wakes. All seven interfaces.
+
+**What it saves.** Nothing new. It still adds a line to the incident log.
+
+**Good to know.**
+
+- It waits 5 to 12 seconds after a stop, longer the faster you were going, because a belt takes time to run down. If no workout came before it, it shows as soon as STRIDE sees the belt move.
+- The Home Assistant alert and the incident log now wait the same time. They used to start straight away, so an ordinary stop could be logged as an emergency.
+- It's only a warning, and it needs STRIDE running and talking to the treadmill. **The safety key is still the emergency stop.**
+
+**Can it move the belt or the deck?** No. The commands that stop the belt are the same ones, sent just as soon and just as often.
+
+**Where it came from.** The alarm is [1h8fulkat's](https://github.com/1h8fulkat/strideApp). Waiting for the belt to run down was [Scott-Ain's](https://github.com/Scott-Ain/strideApp) idea, which 1h8fulkat built on. Here the wait is 2 seconds longer and pressing STOP again doesn't restart it.
+
+**Tested on.** Unit tests for when it shows, and all seven interfaces in a desktop browser with a pretend runaway, and the simulator. With its pretend belt stuck at 5 km/h after PAUSE, the warning came up after about 9 seconds and cleared about 5 seconds after the belt stopped. It stayed away after three ordinary stops. It needs the fix in [#13](https://github.com/AEngineer85/strideApp/pull/13): without it, the warning stayed up over a belt that had stopped. Not yet on a treadmill.
+
+## Race your best on a route
+
+Added in [#11](https://github.com/AEngineer85/strideApp/pull/11). How to use it is in [USING.md](USING.md#race-your-best).
+
+**What it does.** Keeps your fastest time on each route. Next time you run it, the workout screen shows how far ahead of that you are, or how far behind. The summary says whether you beat it.
+
+**Where you see it.** On the workout screen during a route, and with the achievements on the summary. All seven interfaces.
+
+**What it saves.** `route_bests.json`: for each person and route, the time at every 100 m, the finish time and the distance.
+
+**Good to know.**
+
+- The first time you finish a route sets the time to beat, so nothing shows until the second. Runs from before this don't count.
+- Only a finished route counts. Pauses don't count against you.
+- There-and-back is kept apart from one way.
+- If a route comes back a different length, its best starts again.
+- Guests don't have one.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The check on a route's length is new, and the line was redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up times. Not yet on a treadmill.
+
+## Run targets
+
+Added in [#12](https://github.com/AEngineer85/strideApp/pull/12). How to use it is in [USING.md](USING.md#set-a-target).
+
+**What it does.** Ends a manual run for you. Pick a time, a distance or a time of day, and the cool-down starts by itself when you get there.
+
+**Where you see it.** **SET A TARGET**, beside BACK on the screen where you choose Manual or Guided. What's left shows on the workout screen, and turns into a warning for the last 30 seconds or 80 metres. All seven interfaces.
+
+**What it saves.** Nothing.
+
+**Good to know.**
+
+- A time or a distance counts from the end of the warm-up. Pauses don't count.
+- A time of day is when the cool-down starts, not when the belt stops. It can arrive during the warm-up.
+- If a time of day passes while you're paused, the cool-down starts soon after you press RESUME.
+- RESUME during the cool-down carries on with no target.
+
+**Can it move the belt or the deck?** **Yes.** It starts the cool-down without a button press: the belt slows to your warm-up speed, the deck levels, and the belt stops when the cool-down ends. It's the same cool-down as the COOL DOWN button, with the same limits, and it never speeds the belt up. PAUSE, STOP and the safety key work throughout.
+
+**Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The screen was redrawn for the seven interfaces.
+
+**Tested on.** Unit tests for when a target is met, and all seven interfaces in a desktop browser. In the simulator, a 1 minute target started the cool-down on time. Not yet on a treadmill: try it on an empty belt first.
+
+## Timed intervals
+
+Added in [#14](https://github.com/AEngineer85/strideApp/pull/14). How to use it is in [USING.md](USING.md#timed-intervals).
+
+**What it does.** Runs an interval workout for you, changing the belt speed and the incline at the start of every phase. Three are included, and you can build your own: name each phase, set its time, speed and incline, and repeat a group of them for as many rounds as you like. A phase can also change speed gradually from start to end.
+
+**Where you see it.** **TIMED INTERVALS**, on the screen where you choose Manual or Guided. During the workout you see the speed that's coming next, which turns into a warning for the last 10 seconds, and a **NEXT PHASE** button. All seven interfaces.
+
+**What it saves.** The workouts you build or edit, in `hiit.json` on the console. Everyone who uses the treadmill shares them.
+
+**Good to know.**
+
+- Speeds and inclines outside your treadmill's range are brought inside it.
+- Press SPEED and the belt keeps your speed until the next phase.
+- Take the speed down to a stop and the workout pauses, so the next phase can't start the belt again. Press RESUME to carry on.
+- After the safety key, RESUME starts at your warm-up speed and stays there until the next phase.
+- If the last phase is fast, the normal cool-down follows it. If it's slow, the belt stops.
+- A phase can last up to an hour, and a workout up to three.
+- The coach doesn't comment on your pace or on taking it easy during these, because the workout sets the speed.
+
+**Can it move the belt or the deck?** **Yes, both, without a button press.** The speed changes by about 1 km/h every second, and the deck at the rate in your settings. PAUSE, STOP, COOL DOWN and the safety key work throughout.
+
+**Where it came from.** The workouts, the editor and the three presets are from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp). Speed changes within a phase and skipping to the next one were first in [Scott-Ain's](https://github.com/Scott-Ain/strideApp). Theirs also has phases measured in distance and a faster deck, which this leaves out. The screens were redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, all seven interfaces in a desktop browser, and the simulator's pretend belt: phases, PAUSE and RESUME partway through a change, NEXT PHASE, a speed press, taking the speed to a stop, the safety key, and finishing at speed. Not yet on a treadmill: try it on an empty belt first.

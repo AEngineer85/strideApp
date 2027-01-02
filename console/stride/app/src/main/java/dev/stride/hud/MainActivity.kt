@@ -234,6 +234,11 @@ class MainActivity : Activity() {
 
         /** How briskly a ramp winds the belt up. */
         const val RAMP_KPH_PER_SEC = 1.0
+        /** [rampReason] while the belt is on its way to a timed phase's speed. */
+        const val RAMP_HIIT = "phase"
+        /** A timed workout ending within this of the warm-up speed has already
+         *  cooled down. The gentlest preset ends at 4.0 km/h. */
+        const val HIIT_EASY_KPH = 3.0
 
         /**
          * How briskly the belt is allowed to wind *down* to a standstill.
@@ -308,23 +313,6 @@ class MainActivity : Activity() {
          * an exact zero would nag forever.
          */
         const val STOPPED_KPH = 0.3
-
-        /**
-         * Metres the odometer must advance before an idle belt counts as moving.
-         *
-         * Distance is whole metres, so one of them can appear at the boundary of
-         * a walk that has just ended. Two cannot arrive on a belt that is
-         * standing still — nothing fabricates metres.
-         */
-        const val IDLE_ODO_METRES = 2.0
-
-        /**
-         * No odometer movement at all for this long, and the idle belt really is
-         * stopped. Only ever consulted when *nothing* has moved: a belt crawling
-         * too slowly to have covered [IDLE_ODO_METRES] yet keeps its anchor, so
-         * a slow runaway is still caught, however long it takes to prove.
-         */
-        const val IDLE_STILL_MS = 4000L
 
         /** Close enough to level to stop asking. The deck reports whole percent. */
         const val LEVEL_GRADE = 0.5
@@ -583,7 +571,7 @@ class MainActivity : Activity() {
      *  towards. Zero for either means no ramp is in progress. */
     @Volatile private var pausedKph = 0.0
     @Volatile private var rampTo = 0.0
-    /** "warmup", "resuming" or "cooldown" while a ramp is in flight. */
+    /** "warmup", "resuming", "cooldown" or [RAMP_HIIT] while a ramp is in flight. */
     @Volatile private var rampReason = ""
 
     /** Deadline for a timed phase (warm-up / cool-down), on the elapsedRealtime clock. */
@@ -647,6 +635,45 @@ class MainActivity : Activity() {
      */
     @Volatile private var route: Route? = null
 
+    /* Racing your own best over that route. See [RouteBests]. */
+    private val routeBests by lazy { RouteBests(java.io.File(filesDir, "route_bests.json")) }
+    private var routeKey = ""
+    private var routeBest: RouteBests.Best? = null
+    /** Moving seconds at each [RouteBests.SPLIT_M] so far. */
+    private var routeSplits: List<Double> = emptyList()
+    private var routeFinished = false
+    /** Seconds behind that best, negative when ahead, null when there is nothing to race. */
+    @Volatile private var routeBestDelta: Double? = null
+    @Volatile private var routeBestLine: String? = null
+
+    /* A manual run that cools down by itself. See [RunTarget]. */
+    @Volatile private var runTarget: RunTarget? = null
+    /** Moving seconds and metres when the warm-up ended, NaN until it has. */
+    private var targetBaseSec = Double.NaN
+    private var targetBaseM = Double.NaN
+
+    /* A timed interval workout. See [Hiit] and [HiitRun]. */
+    private val hiitStore by lazy { Hiit.Store(java.io.File(filesDir, "hiit.json")) }
+    @Volatile private var hiit: HiitRun? = null
+    /** Held to ask for a phase's speed, to take a step towards one, and to take
+     *  a press on the speed, so that a press is never overtaken by the phase. */
+    private val rampLock = Any()
+
+    private fun setTarget(t: RunTarget?) {
+        targetBaseSec = Double.NaN
+        targetBaseM = Double.NaN
+        runTarget = t
+    }
+
+    private fun raceRoute(key: String, distanceM: Double) {
+        routeKey = key
+        routeBest = if (key.isEmpty()) null else routeBests.best(walker, key, distanceM)
+        routeSplits = emptyList()
+        routeFinished = false
+        routeBestDelta = null
+        routeBestLine = null
+    }
+
     @Volatile private var planSteps: List<Plan.Step> = emptyList()
     @Volatile private var stepIndex = -1
 
@@ -690,16 +717,21 @@ class MainActivity : Activity() {
 
     /**
      * How fast the belt is turning while no workout is running, from the
-     * odometer. See [idleBeltSpeed] — this is what [enforceStopped] actually
-     * runs on, because [lastActualKph] is zero on this board at every speed.
+     * odometer. This is what [enforceStopped] actually runs on, because
+     * [lastActualKph] is zero on this board at every speed.
      */
-    @Volatile private var idleBeltKph = 0.0
-    /** Odometer anchor for [idleBeltSpeed]; negative means "not anchored yet". */
-    private var idleOdoMetres = -1.0
-    private var idleOdoAt = 0L
+    private val idleBelt = IdleBelt()
 
     /** How many times we have had to re-command a stop. Reset when it takes. */
     @Volatile private var stopNags = 0
+
+    /** When a belt still moving after a stop becomes an emergency. */
+    private val coast = CoastGrace()
+
+    /** What the full-screen alarm says the belt is doing, km/h; 0 for no alarm.
+     *  Not during a workout, when a moving belt is the whole idea. */
+    private fun alarmKph(): Double =
+        if (coast.declared && !Session.isMoving(session)) maxOf(beltStillKph(), 0.1) else 0.0
 
     /** Wall clock and uptime at which the current runaway was first seen. */
     private var runawayAtWall = 0L
@@ -1000,6 +1032,88 @@ class MainActivity : Activity() {
         }
 
         /**
+         * [choose], with an end to it: the cool-down begins by itself once the
+         * target is met. See [targetTick].
+         *
+         * @param kind   "time", "distance" or "clock"
+         * @param value  seconds, metres, or the time it ends in epoch ms
+         */
+        @JavascriptInterface fun chooseTarget(kind: String, value: Double) {
+            // Checked before anything moves. Starting an endless run for
+            // somebody who asked for one that ends is not a fair substitute.
+            val t = RunTarget.parse(kind, value, System.currentTimeMillis()) ?: run {
+                Log.w(TAG, "target refused: $kind=$value")
+                return
+            }
+            if (session != Session.WELCOME) return
+            choose()
+            if (session != Session.WARMUP) return
+            setTarget(t)
+            Log.i(TAG, "target: ${t.describe(cfg.metric())}")
+            repaint()
+        }
+
+        /** Every timed workout on this console, presets first. */
+        @JavascriptInterface fun hiitList(): String = hiitStore.json()
+
+        /** Add or replace one: `{"ok":true,"id":…}`, or why not in `error`. */
+        @JavascriptInterface fun hiitSave(json: String): String {
+            val r = try { Hiit.parse(JSONObject(json)) } catch (e: Exception) { Hiit.Result.Bad("not readable") }
+            return when (r) {
+                is Hiit.Result.Bad -> JSONObject().put("ok", false).put("error", r.why)
+                is Hiit.Result.Ok -> JSONObject().put("ok", true).put("id", hiitStore.save(r.workout).id)
+            }.toString()
+        }
+
+        @JavascriptInterface fun hiitDelete(id: String) = hiitStore.delete(id)
+        @JavascriptInterface fun hiitRestore(id: String) = hiitStore.restore(id)
+
+        /**
+         * Start a timed interval workout. The belt changes speed by itself at
+         * every phase from here on: see [hiitTick].
+         */
+        @JavascriptInterface fun chooseHiit(id: String) {
+            if (session != Session.WELCOME || dmk || refuseStart()) return
+            val w = hiitStore.byId(id) ?: run {
+                Log.w(TAG, "no such timed workout: $id")
+                return
+            }
+            val steps = Hiit.expand(w, minKph, maxKph, minGrade, maxGrade)
+            if (steps.isEmpty()) return
+            clearPlan()
+            workout = WORKOUT
+            planName = w.name
+            // The same phases as ground, for the screen, the coach and the deck.
+            planSteps = steps.map { Plan.Step(startSec = it.startSec, endSec = it.endSec,
+                incline = it.grade, paceDelta = 0.0, label = it.label, note = "") }
+            inclineAuto = true
+            lastInclineMoveAt = 0L
+            resetSession()
+            prepareCoachForSession()
+            targetKph = 0.0
+            targetGrade = 0.0
+            rampTo = 0.0
+            phaseEndsAt = 0L
+            pendingWrite = mapOf(
+                FitPro.Field.GRADE to 0.0,
+                FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
+            )
+            hiit = HiitRun(steps)
+            activeSince = SystemClock.elapsedRealtime()
+            session = Session.ACTIVE
+            Log.i(TAG, "timed workout: ${w.name}, ${steps.size} phases, ${w.totalSec / 60} min, " +
+                    "limited to $minKph..$maxKph km/h, $minGrade..$maxGrade%")
+            pushPlan()
+            repaint()
+        }
+
+        /** Move on to the next phase now. On the last one, end the workout. */
+        @JavascriptInterface fun hiitNext() {
+            if (session != Session.ACTIVE || dmk || stopping) return
+            hiit?.skip(elapsedSec() - planHeldSec)
+        }
+
+        /**
          * Start a guided walk.
          *
          * Goes straight to ACTIVE rather than through the two-minute WARMUP
@@ -1019,6 +1133,8 @@ class MainActivity : Activity() {
                 Log.w(TAG, "no such template: $templateId")
                 return
             }
+            setTarget(null)
+            hiit = null
             planLoops = minutes <= 0
             planLap = 1
             planElapsed = 0.0
@@ -1108,6 +1224,9 @@ class MainActivity : Activity() {
             }
             val r = if (loop) found.outAndBack() else found
 
+            setTarget(null)
+            hiit = null
+            raceRoute(if (loop) "$id:loop" else id, r.distanceM)
             route = r
             planLoops = false
             planLap = 1
@@ -1147,6 +1266,17 @@ class MainActivity : Activity() {
             pushPlan()
             repaint()
         }
+
+        /** One person's recorded workouts, for the history screen. See [HistoryPage]. */
+        @JavascriptInterface fun history(who: String): String =
+            HistoryPage.json(history.recent(who, History.KEEP), System.currentTimeMillis())
+
+        /** The splits and traces kept with one of [who]'s workouts, or "". */
+        @JavascriptInterface fun runDetail(who: String, id: String): String =
+            runStore.load(id, history.ids(who))
+
+        /** The workout on the summary screen, recorded or not: `{walk, detail}`. */
+        @JavascriptInterface fun lastRun(): String = lastRun
 
         /** Straight to the workout proper, keeping whatever pace is set. */
         @JavascriptInterface fun skipWarmup() {
@@ -1247,6 +1377,9 @@ class MainActivity : Activity() {
             rampReason = "resuming"
             pendingWrite = if (stillRunning) null
                 else mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
+            // No pace to come back to means the safety key was pulled. That
+            // resumes at the warm-up speed, and keeps it until the next phase.
+            if (pausedKph > 0.0) hiit?.resumed() else hiit?.byHand()
             Log.i(TAG, "resuming — ramping back to ${"%.1f".format(rampTo)} km/h")
             repaint()
         }
@@ -1337,20 +1470,26 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun speed(delta: Double) {
             if (!Session.isMoving(session) || dmk) return
-            rampTo = 0.0; rampReason = ""   // manual control abandons the ramp
-            // In miles mode step from the shown 0.1 mph value so taps never skip.
-            var next = if (cfg.metric()) targetKph + delta
-                       else (quantise(targetKph / KM_PER_MI, 0.1) + quantise(delta / KM_PER_MI, 0.1)) * KM_PER_MI
-            // Below the machine's minimum there is no "slow", only stopped —
-            // so stepping down out of the bottom of the range means stop, and
-            // stepping up out of zero jumps straight to the minimum.
-            // Not while cooling down: that ends in a stop of its own.
-            next = if (next < minKph) {
-                if (delta > 0 || session == Session.COOLDOWN) minKph else 0.0
-            } else next
-            targetKph = next.coerceIn(0.0, maxKph)
-            cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-            pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            synchronized(rampLock) {
+                hiit?.byHand()
+                rampTo = 0.0; rampReason = ""   // manual control abandons the ramp
+                // In miles mode step from the shown 0.1 mph value so taps never skip.
+                var next = if (cfg.metric()) targetKph + delta
+                           else (quantise(targetKph / KM_PER_MI, 0.1) + quantise(delta / KM_PER_MI, 0.1)) * KM_PER_MI
+                // Below the machine's minimum there is no "slow", only stopped —
+                // so stepping down out of the bottom of the range means stop, and
+                // stepping up out of zero jumps straight to the minimum.
+                // Not while cooling down: that ends in a stop of its own.
+                next = if (next < minKph) {
+                    if (delta > 0 || session == Session.COOLDOWN) minKph else 0.0
+                } else next
+                // Left at a standstill, a timed workout would start the belt again
+                // at its next phase. Paused, it waits for RESUME.
+                if (next == 0.0 && hiit?.done == false) { pause(); return }
+                targetKph = next.coerceIn(0.0, maxKph)
+                cool?.adopt(targetKph, SystemClock.elapsedRealtime())
+                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            }
         }
 
         /**
@@ -1366,10 +1505,14 @@ class MainActivity : Activity() {
          */
         @JavascriptInterface fun setSpeed(kph: Double) {
             if (!Session.isMoving(session) || dmk) return
-            rampTo = 0.0; rampReason = ""   // as with any manual change
-            targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
-            cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-            pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            if (kph < minKph && hiit?.done == false) { pause(); return }
+            synchronized(rampLock) {
+                hiit?.byHand()
+                rampTo = 0.0; rampReason = ""   // as with any manual change
+                targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
+                cool?.adopt(targetKph, SystemClock.elapsedRealtime())
+                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            }
             Log.i(TAG, "pace: took the suggestion, ${"%.1f".format(targetKph)} km/h")
         }
 
@@ -1553,6 +1696,13 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun stravaClose() = stravaSetup.close()
         @JavascriptInterface fun stravaUnlink(personId: String) = strava.unlink(personId)
+
+        /** Resting heart rate, for the VO2 max estimate. Anything unbelievable clears it. */
+        @JavascriptInterface fun setPersonRestingHr(name: String, bpm: Int): String {
+            val clean = if (bpm in Vo2Estimate.RESTING) bpm else 0
+            cfg.savePeople(cfg.people().map { if (it.name == name) it.copy(restingHr = clean) else it })
+            return cfg.json().toString()
+        }
 
         /**
          * Set where somebody's zones come from. [max] is their measured maximum
@@ -2015,6 +2165,11 @@ class MainActivity : Activity() {
     /** Every walk this console has recorded — see History. */
     private val history by lazy { History(this) }
 
+    /** Splits, traces and recovery for the workout on now, and for past ones. */
+    private val runRecorder = RunRecorder()
+    private val runStore by lazy { RunStore(java.io.File(filesDir, "runs")) }
+    @Volatile private var lastRun = ""
+
     private val timeChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_TIME_CHANGED) {
@@ -2370,6 +2525,7 @@ class MainActivity : Activity() {
             // ProForm 600i/PFTL79720, X22i) reject a whole multi-field frame over
             // one invalid field, which silently dropped PAUSE and left belts moving.
             stopOrder.give()
+            coast.commanded(SystemClock.elapsedRealtime())
             return nextStop()
         }
         return mapOf(FitPro.Field.KPH to targetKph)
@@ -2378,6 +2534,7 @@ class MainActivity : Activity() {
     /** Stop the belt, ahead of everything. Whatever was queued is superseded. */
     private fun orderStop() {
         pendingWrite = null
+        coast.commanded(SystemClock.elapsedRealtime())
         stopOrder.give()
     }
 
@@ -2422,11 +2579,11 @@ class MainActivity : Activity() {
      * The best evidence available that the belt is turning, km/h.
      *
      * Whichever source can see it: the board's own ActualKph if it ever starts
-     * answering, and otherwise the odometer — see [idleBeltSpeed]. Taking the
+     * answering, and otherwise the odometer — see [IdleBelt]. Taking the
      * larger means a broken field reading zero can no longer outvote a moving
      * belt, which is exactly how the net came to be dead.
      */
-    private fun beltStillKph(): Double = maxOf(lastActualKph, idleBeltKph, boardDrivenKph())
+    private fun beltStillKph(): Double = maxOf(lastActualKph, idleBelt.kph, boardDrivenKph())
 
     /**
      * The board's own word that it is driving the belt: a running mode with a
@@ -2461,7 +2618,9 @@ class MainActivity : Activity() {
         }
         stopNags++
         runawayPeakKph = maxOf(runawayPeakKph, actualKph)
-        if (stopNags == 1) {
+        // The stop below goes out regardless. This is only when to raise the alarm.
+        if (coast.moving(SystemClock.elapsedRealtime(), actualKph)) {
+            bridge.dim(false)          // it may have been asleep
             runawayAtWall = System.currentTimeMillis()
             runawayAtUptime = SystemClock.elapsedRealtime()
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
@@ -2571,9 +2730,11 @@ class MainActivity : Activity() {
         Log.i(TAG, "workout ended: ${"%.0f".format(sessionDistance)} m in " +
                 "${accumulatedMs / 1000} s, ${"%.0f".format(sessionCalories)} kcal" +
                 if (pulseSamples > 0) ", hr ${avgPulseNow()}/${maxPulse}" else "")
+        val detail = runRecorder.json(cfg.person(walker)?.restingHr ?: 0, walkerHrMax,
+            if (walkerHrMax > 0) zoneSecs.map { Math.round(it).toInt() } else emptyList())
         // Recorded before the screen draws, so the summary can show what this
         // walk beat. Guests are summarised and forgotten — see History.record.
-        earned = history.record(History.Walk(
+        val done = History.Walk(
             who = walker,
             startedAt = sessionStartWall(),
             elapsed = accumulatedMs / 1000.0,
@@ -2587,7 +2748,17 @@ class MainActivity : Activity() {
             avgPulse = avgPulseNow(),
             maxPulse = maxPulse,
             plan = planName,
-        ), startUptimeMs = sessionStartedUptime)
+            id = java.util.UUID.randomUUID().toString(),
+            vo2max = detail.optDouble("vo2max", 0.0),
+        )
+        earned = listOfNotNull(routeBestLine) +
+                history.record(done, startUptimeMs = sessionStartedUptime)
+        lastRun = JSONObject().put("walk", done.json()).put("detail", detail).toString()
+        val kept = history.ids()
+        if (done.id in kept) {
+            if (!runStore.save(done.id, detail.toString())) Log.w(TAG, "could not keep this workout's splits")
+            runStore.keepOnly(kept)
+        }
         if (earned.isNotEmpty()) Log.i(TAG, "achievements: ${earned.joinToString("; ")}")
         // Kept for the walker's phone and their Strava on the same terms History keeps it:
         // a named walker and a walk long enough to be one.
@@ -2642,6 +2813,7 @@ class MainActivity : Activity() {
         // This is the one path where no wind-down has commanded the stop
         // already, so it must be commanded here. It goes ahead of the deck.
         stopOrder.give()
+        coast.commanded(SystemClock.elapsedRealtime())
     }
 
     /**
@@ -2673,6 +2845,9 @@ class MainActivity : Activity() {
 
     private fun clearPlan() {
         route = null
+        raceRoute("", 0.0)
+        setTarget(null)
+        hiit = null
         planName = ""
         planSteps = emptyList()
         stepIndex = -1
@@ -2718,7 +2893,14 @@ class MainActivity : Activity() {
         // ground moved under them, which is what the first route showed.
         planElapsed = metres
 
+        val now = elapsedSec()
         if (metres >= r.distanceM) {
+            if (!routeFinished) {
+                routeFinished = true
+                routeBestLine = routeBests.offer(walker, routeKey, routeSplits, now,
+                    r.distanceM, finished = true).line()
+                routeBestDelta = null
+            }
             if (!stopping) {
                 Log.i(TAG, "route: ${r.name} complete at ${"%.0f".format(metres)} m")
                 // The route is *not* cleared here, for the same reason a
@@ -2730,6 +2912,9 @@ class MainActivity : Activity() {
             }
             return
         }
+
+        while ((routeSplits.size + 1) * RouteBests.SPLIT_M <= metres) routeSplits = routeSplits + now
+        routeBestDelta = routeBest?.let { RouteBests.delta(it, metres, now) }
 
         val idx = r.segments.indexOfFirst { metres < it.endM }.coerceAtLeast(0)
         if (idx != stepIndex) {
@@ -2743,6 +2928,73 @@ class MainActivity : Activity() {
                     "${"%.0f".format(metres)} m — ${"%.1f".format(r.segments[idx].incline)}%")
         }
         driveIncline(r.inclineAt(metres))
+    }
+
+    /** Done since the warm-up ended, or null while still in it. */
+    private fun targetSec(): Double? =
+        if (targetBaseSec.isNaN()) null else (elapsedSec() - planHeldSec - targetBaseSec).coerceAtLeast(0.0)
+    private fun targetM(): Double? =
+        if (targetBaseM.isNaN()) null else (sessionDistance - targetBaseM).coerceAtLeast(0.0)
+
+    /**
+     * Begin the cool-down once the target is met, exactly as the COOL DOWN
+     * button would. It only ever slows the belt: [coolStep] never adds speed.
+     *
+     * Met once and gone, so RESUME out of that cool-down runs on with no end.
+     * With nothing to cool down from, a belt at a standstill, it waits.
+     */
+    private fun targetTick() {
+        val t = runTarget ?: return
+        if (session == Session.ACTIVE && targetBaseSec.isNaN()) {
+            targetBaseSec = elapsedSec() - planHeldSec
+            targetBaseM = sessionDistance
+        }
+        if (stopping || !t.reached(targetSec(), targetM(), System.currentTimeMillis())) return
+        if (!beginCoolDown()) return
+        Log.i(TAG, "target reached: ${t.describe(cfg.metric())}")
+        runTarget = null
+    }
+
+    /**
+     * Run a timed interval workout: **this changes the belt speed by itself.**
+     *
+     * It only ever sets [rampTo], so every change is as gradual as coming back
+     * from a pause, goes through [rampStep], and gives way to PAUSE, STOP, COOL
+     * DOWN, the safety key and the speed buttons as that does. The speeds were
+     * limited to the board's range when the workout started, and are again here.
+     */
+    private fun hiitTick(elapsed: Double) {
+        val run = hiit ?: return
+        if (session != Session.ACTIVE || stopping || dmk || run.done) return
+        val was = run.index
+        // Taken to a standstill on the treadmill's own keys. The next phase
+        // must not start the belt again by itself.
+        if (stepIndex >= 0 && targetKph < minKph && rampTo <= 0.0) { bridge.pause(); return }
+        synchronized(rampLock) {
+            // Asked again inside the lock: a press may have just landed.
+            if (session == Session.ACTIVE && !stopping) run.tick(elapsed) {
+                quantiseKph(it).coerceAtMost(maxKph).coerceAtLeast(minKph)
+            }?.let {
+                rampReason = RAMP_HIIT
+                rampTo = it
+            }
+        }
+        if (run.index != was || stepIndex < 0) {
+            stepIndex = run.index
+            inclineAuto = true
+            Log.i(TAG, "timed: phase ${run.index + 1}/${run.steps.size} — ${run.step.label}, " +
+                    "${"%.1f".format(run.step.kph)} km/h, ${"%.1f".format(run.step.grade)}%")
+        }
+        planElapsed = run.clock(elapsed).coerceAtMost(run.steps.last().endSec)
+        if (run.done) {
+            Log.i(TAG, "timed: every phase done")
+            inclineAuto = false
+            // Most end with a cool-down of their own. One that ends at speed
+            // gets the console's, rather than a stop from a run.
+            if (targetKph <= coolFloorKph() + HIIT_EASY_KPH || !beginCoolDown()) requestFinish()
+            return
+        }
+        driveIncline(run.step.gradeAt(run.clock(elapsed)))
     }
 
     private fun planTick(elapsed: Double) {
@@ -2874,7 +3126,8 @@ class MainActivity : Activity() {
         phaseEndsAt = if (warmupLeft > 0L) SystemClock.elapsedRealtime() + warmupLeft else 0L
         rampTo = coolFromKph
         rampReason = "resuming"
-        inclineAuto = planSteps.isNotEmpty()
+        inclineAuto = planSteps.isNotEmpty() && hiit?.done != true
+        hiit?.resumed()
         // The closing line may already be written. It would describe a workout
         // that has since carried on.
         summaryLine = ""
@@ -2964,6 +3217,8 @@ class MainActivity : Activity() {
         sessionStartedAt = System.currentTimeMillis()
         sessionStartedUptime = SystemClock.elapsedRealtime()
         walkTrace.begin(sessionStartedUptime)
+        runRecorder.begin()
+        lastRun = ""
     }
 
     /**
@@ -3812,6 +4067,7 @@ class MainActivity : Activity() {
             val snap = accumulate(v)
             lastSnap = snap
             walkTrace.tick(snap, SystemClock.elapsedRealtime())
+            runRecorder.frame(snap)
             watchSlip(snap)
             ftms.update(snap)
             // Through repaint() rather than push(), so the session stamped on
@@ -3862,7 +4118,15 @@ class MainActivity : Activity() {
      * this treadmill has no "slow", only stopped — and from there it climbs at
      * a walking-pace-per-second until it reaches where you left off.
      */
-    private fun rampStep(): Map<FitPro.Field, Double>? {
+    private fun rampStep(): Map<FitPro.Field, Double>? = synchronized(rampLock) { rampStepLocked() }
+
+    private fun rampStepLocked(): Map<FitPro.Field, Double>? {
+        // A phase's speed is for the workout only, never a cool-down.
+        if (rampReason == RAMP_HIIT && session != Session.ACTIVE) {
+            rampTo = 0.0
+            rampReason = ""
+            return null
+        }
         val goal = rampTo
         if (goal <= 0.0 || !Session.isMoving(session) || dmk) return null
 
@@ -3911,6 +4175,7 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
             holdCoolDown()
             session = Session.PAUSED
+            coast.commanded(SystemClock.elapsedRealtime())
             phaseEndsAt = 0L
             targetKph = 0.0
             // Nothing gradual survives the safety key. The belt is already
@@ -3935,6 +4200,7 @@ class MainActivity : Activity() {
             accumulatedMs += SystemClock.elapsedRealtime() - activeSince
             holdCoolDown()
             session = Session.PAUSED
+            coast.commanded(SystemClock.elapsedRealtime())
             phaseEndsAt = 0L
             if (targetKph > 0.0) pausedKph = targetKph
             targetKph = 0.0
@@ -3942,6 +4208,8 @@ class MainActivity : Activity() {
             rampTo = 0.0
             rampReason = ""
         }
+
+        if (Session.isMoving(session)) coast.running(SystemClock.elapsedRealtime(), targetKph)
 
         val rawDistance = v[FitPro.Field.DISTANCE] ?: 0.0
         val rawCalories = v[FitPro.Field.CALORIES] ?: 0.0
@@ -3958,19 +4226,23 @@ class MainActivity : Activity() {
         // Must come before the "confirmed stopped" check below, which is about
         // the belt rather than about ActualKph and has to see this frame's
         // verdict, not the previous one's.
-        idleBeltSpeed(rawDistance)
+        if (Session.isMoving(session)) idleBelt.reset()
+        else idleBelt.update(rawDistance, SystemClock.elapsedRealtime())
         // Both sources, because "stopped" has to be true of the belt and not
         // merely of the field that never populates. ActualKph reading zero was
         // enough to declare the belt stopped after a single nag, which retired
         // the nag counter without anything having stopped.
-        if (beltStillKph() < STOPPED_KPH && stopNags > 0) {
+        // A workout starting ends it too: from then on the belt is meant to move.
+        if (stopNags > 0 && (beltStillKph() < STOPPED_KPH || Session.isMoving(session))) {
             Log.i(TAG, "belt confirmed stopped after $stopNags nag(s)")
-            val ran = (SystemClock.elapsedRealtime() - runawayAtUptime) / 1000
-            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
-                .format(java.util.Date(runawayAtWall))
-            recordIncident("belt stopped after ${ran}s unattended, " +
-                    "peak ${"%.1f".format(runawayPeakKph)} km/h, $stopNags nag(s)")
-            mqtt.publishRunaway(false, runawayPeakKph, stamp, ran)
+            if (coast.stopped()) {
+                val ran = (SystemClock.elapsedRealtime() - runawayAtUptime) / 1000
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date(runawayAtWall))
+                recordIncident("belt stopped after ${ran}s unattended, " +
+                        "peak ${"%.1f".format(runawayPeakKph)} km/h, $stopNags nag(s)")
+                mqtt.publishRunaway(false, runawayPeakKph, stamp, ran)
+            }
             runawayPeakKph = 0.0
             stopNags = 0
         }
@@ -4004,11 +4276,11 @@ class MainActivity : Activity() {
             actual > 0.0 -> actual          // if the board ever starts answering
             // Not "zero because no workout is running". This field answers
             // "what is the belt doing", and a belt turning in manual mode is
-            // turning whether or not STRIDE calls it a session. idleBeltSpeed
+            // turning whether or not STRIDE calls it a session. IdleBelt
             // is derived from the odometer for exactly this case, and it is
             // what an FTMS client is asking for when it asks a treadmill how
             // fast it is going.
-            !Session.isMoving(session) -> idleBeltKph
+            !Session.isMoving(session) -> idleBelt.kph
             derived != null -> derived      // model, corrected by the odometer
             else -> targetKph
         }
@@ -4057,7 +4329,12 @@ class MainActivity : Activity() {
             if (coolLevel) moveDeck(0.0)
         } else if (Session.isMoving(session)) {
             // A route is ground, not a timetable — see routeTick.
-            if (route != null) routeTick(sessionDistance) else planTick(elapsedNow - planHeldSec)
+            when {
+                hiit != null -> hiitTick(elapsedNow - planHeldSec)
+                route != null -> routeTick(sessionDistance)
+                else -> planTick(elapsedNow - planHeldSec)
+            }
+            targetTick()
         }
         val step = currentStep()
 
@@ -4097,6 +4374,12 @@ class MainActivity : Activity() {
             zoneSecs = if (walkerZones.isNotEmpty()) zoneSecs.map { Math.round(it).toInt() }
                        else emptyList(),
             achievements = earned,
+            routeBestDelta = if (session == Session.ACTIVE) routeBestDelta else null,
+            hiit = hiit?.takeIf { !it.done }?.let {
+                Snapshot.Timed(it.left(elapsedNow - planHeldSec), it.next?.label ?: "", it.next?.kph ?: 0.0)
+            },
+            target = runTarget?.kind?.id ?: "",
+            targetLeft = runTarget?.left(targetSec(), targetM(), System.currentTimeMillis()) ?: 0.0,
             who = walker,
             whoId = cfg.person(walker)?.id ?: "",
             plan = planName,
@@ -4140,6 +4423,7 @@ class MainActivity : Activity() {
             } else 0.0,
             inclineAuto = inclineAuto,
             boardLocked = boardLocked,
+            runawayKph = alarmKph(),
         )
     }
 
@@ -4281,59 +4565,6 @@ class MainActivity : Activity() {
     }
 
     /**
-     * How fast the belt is turning while no workout is running.
-     *
-     * [enforceStopped] is the net that catches a belt running with nobody
-     * driving it, and it was fed [lastActualKph] — which this board reports as
-     * 0.00 at every speed, as [probeSpeed] and [beltSpeed] both say at length.
-     * A net whose input is always zero can never fire, so on this hardware the
-     * one failure the net exists for was completely unguarded. On the morning of
-     * 2026-08-28 the belt was found running on the welcome screen, and there is
-     * not one "belt still moving" line in the log for the twenty-three hours
-     * before it: the check ran every poll and returned at the first `if` every
-     * time.
-     *
-     * Distance is the signal that works. It is whole metres and monotonic, it is
-     * already polled every [POLL_MS], and it only advances when the belt turns —
-     * so it says nothing about how fast, but it is decisive about *whether*,
-     * which is the entire question the net asks.
-     *
-     * [beltSpeed] cannot serve here: it returns null unless a walk is in
-     * progress, which is precisely when this is not needed.
-     */
-    private fun idleBeltSpeed(rawDistance: Double) {
-        if (Session.isMoving(session)) {
-            idleOdoMetres = -1.0
-            idleBeltKph = 0.0
-            return
-        }
-        val now = SystemClock.elapsedRealtime()
-        // First idle frame, or an odometer that has gone backwards because the
-        // board reseeded it: anchor here and claim nothing.
-        if (idleOdoMetres < 0.0 || rawDistance < idleOdoMetres) {
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-            idleBeltKph = 0.0
-            return
-        }
-        val moved = rawDistance - idleOdoMetres
-        val dt = now - idleOdoAt
-        if (moved >= IDLE_ODO_METRES) {
-            idleBeltKph = if (dt > 0L) moved / (dt / 1000.0) * 3.6 else 0.0
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-        } else if (moved <= 0.0 && dt > IDLE_STILL_MS) {
-            // Nothing has moved at all for long enough to call it still. Only
-            // then is the anchor thrown away — a belt that has crawled one metre
-            // keeps it, so slow movement still accumulates to a verdict instead
-            // of being reset out of existence on every timeout.
-            idleBeltKph = 0.0
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-        }
-    }
-
-    /**
      * One-shot, read-only hunt for a live belt speed.
      *
      * Device 4 answers for everything else, but reports ActualKph as zero. The
@@ -4419,6 +4650,7 @@ class MainActivity : Activity() {
             phaseLeft = phaseLeftSec(),
             phaseTotal = if (phaseEndsAt > 0L) phaseTotalMs / 1000.0 else 0.0,
             ramping = rampingNow(),
+            runawayKph = alarmKph(),
         ))
     }
 
