@@ -15,7 +15,7 @@ package dev.stride.hud
  *
  * Ported from 1h8fulkat's fork of STRIDE, after an idea in Scott-Ain's. Three
  * things differ: two more seconds of grace, because this console goes on
- * believing in a stopped belt for up to [MainActivity.IDLE_STILL_MS]; a second
+ * believing in a stopped belt for up to [IdleBelt.STILL_MS]; a second
  * press of STOP does not start the grace again; and it takes a clear rise in
  * speed to end it early, because the first reading off a whole-metre odometer
  * can be nearly double the truth.
