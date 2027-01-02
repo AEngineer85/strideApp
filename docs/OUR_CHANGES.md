@@ -67,3 +67,17 @@ Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and all seven interfaces and the zone editor in a desktop browser with made-up readings. Not yet in the simulator, with a real strap or on a treadmill.
+
+## Noticing that the belt has stopped
+
+Added in [#13](https://github.com/AEngineer85/strideApp/pull/13).
+
+**What it does.** Fixes a fault, also in the original app, where STRIDE could go on believing a stopped belt was moving until it was restarted. It happened when the belt stopped at an unlucky point within a metre, for example after the safety key was pulled. While it lasted, STRIDE kept sending stop commands, didn't level the deck, and recorded that the belt was running unattended.
+
+**How it works now.** Outside a workout, STRIDE decides the belt has stopped once it has gone 4 seconds without adding a metre. At 1.6 km/h (1 mph) a belt adds one every 2.25 seconds.
+
+**What it saves.** Nothing new. The incident log no longer gets these long false entries, but a stop that takes a few seconds can still be recorded as a short one.
+
+**Can it move the belt or the deck?** It adds no commands. STRIDE now stops repeating the stop once the belt is still, and then levels the deck if that was due. Before, the deck could stay tilted.
+
+**Tested on.** Unit tests, including a stop at many different points within a metre. In the simulator's Original interface, the old version got stuck after one of three safety key stops, for 57 seconds and with the deck still tilted. The fixed version cleared in about 4 seconds on all three of its stops, and the deck levelled. Not yet on a treadmill.
