@@ -32,6 +32,7 @@ open console/stride/app/src/main/assets/ui/vista.html
 
 - Add `?screen=` with `welcome`, `warmup`, `live-casual`, `live-guided`, `paused`, `cooldown` or `summary` to open one screen.
 - Add `&hr=1` to see a heart rate with zones, or `&hr=noage` for somebody with none. `&bpm=100` picks the reading.
+- Add `?update=available` to see the update notice and play an update through. `stub()` in `stride-core.js` lists the other states.
 - `original.html` needs `STRIDE.demo()` typed into the browser's console first.
 
 `stride-core.js` holds what the interfaces share, and `stride-settings.js` is the settings screen for all seven. `stride-intervals.js` is the interval workout's screen for all seven, with each one's colours in a table at the top; open any interface with `?screen=live-intervals` to try it. If you change something in one interface, check the other six.

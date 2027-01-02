@@ -447,6 +447,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;
     <div class="row4" id="people"></div>
     <div class="stamp" id="stamp">&mdash;</div>
     <button class="foot right" id="btnSettings">SETTINGS</button>
+    <button class="foot left" id="btnUpdate" style="width:290px;display:none">UPDATE AVAILABLE</button>
   </div>
 
 
@@ -880,6 +881,8 @@ function buildUis(){
    eight sections of real configuration maintained in five places is how
    the copy nobody opens stops matching the store. */
 tap($('btnSettings'), () => STRIDE_SETTINGS.open());
+/* Shown by stride-settings.js, and only when there is a new version. */
+tap($('btnUpdate'), () => STRIDE_SETTINGS.open('about'));
 if ($('btnUiClose')) tap($('btnUiClose'), () => STRIDE_SETTINGS.close());
 
 /* ---- controls ------------------------------------------------------------ */

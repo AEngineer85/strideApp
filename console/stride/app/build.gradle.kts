@@ -31,8 +31,15 @@ android {
         // Bumped per release, because the About screen is the only place
         // anyone can see which build is on a console, and "0.1-spike · build 1"
         // was still being shown four months and one published repo later.
-        versionCode = 13
-        versionName = "1.0.3"
+        //
+        // Ours start at 1001, well clear of the original project's, because
+        // Android only ever goes up. Raising this is what makes a release:
+        // see docs/RELEASING.md.
+        versionCode = 1001
+        versionName = "1.1.0"
+
+        // Nowhere to look for updates, unless this is the release build below.
+        buildConfigField("String", "UPDATE_BASE", "\"\"")
 
         buildConfigField("String", "MQTT_BROKER", secret("mqtt.broker", ""))
         buildConfigField("String", "MQTT_USER", secret("mqtt.user"))
@@ -80,6 +87,13 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
+            // Only this build updates itself. A debug build has another key, so
+            // Android would refuse the file anyway. The property is for trying
+            // an update against a server on a desk; the release workflow never
+            // sets it.
+            val updateBase = (findProperty("stride.updateBase") as String?)
+                ?: "https://github.com/AEngineer85/strideApp/releases"
+            buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
         }
         /*
          * STRIDE with a pretend treadmill, for an emulator. See docs/SIMULATOR.md.

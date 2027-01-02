@@ -423,6 +423,8 @@ button.pulse{animation:pulse .9s ease-out 2}
   border-color:rgba(22,37,90,.8);background:rgba(22,37,90,.3);
 }
 
+.gear.update{left:42px;right:auto;width:250px;color:var(--ink);border-color:var(--accent);background:rgba(57,224,255,.14)}
+
 #settings{justify-content:flex-start;padding-top:78px}
 #settings h1{font-size:42px}
 #settings p{margin-top:10px}
@@ -546,6 +548,7 @@ button.pulse{animation:pulse .9s ease-out 2}
     <button id="btnBack" class="back" style="display:none">← BACK</button>
     <button id="btnBegin" class="back begin" style="display:none">BEGIN →</button>
     <button id="btnSettings" class="gear">SETTINGS</button>
+    <div id="updateSlot"><button id="btnUpdate" class="gear update" style="display:none">UPDATE AVAILABLE</button></div>
   </div>
 </div>
 
@@ -898,6 +901,7 @@ function showStep(n){
   // The interface question belongs with "who is walking", not halfway into
   // choosing a plan.
   $('btnSettings').style.display = n === 1 ? 'block' : 'none';
+  $('updateSlot').style.display = n === 1 ? 'block' : 'none';
 }
 
 function sparkline(cv, pts){
@@ -1033,6 +1037,8 @@ tap($('btnBegin'), () => {
    eight sections of real configuration maintained in five places is how
    the copy nobody opens stops matching the store. */
 tap($('btnSettings'), () => STRIDE_SETTINGS.open());
+/* Shown by stride-settings.js, and only when there is a new version. */
+tap($('btnUpdate'), () => STRIDE_SETTINGS.open('about'));
 /* Somebody may have just added themselves. The picker is cheap to rebuild and
    stale is the one thing it must not be — a name it shows that Settings does
    not have is a walker with no coaching and no history. */

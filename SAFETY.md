@@ -40,6 +40,10 @@ This depends on your motor board, so know which you have.
 - **Gen 7 (FitPro 2):** the board stops the belt. If STRIDE freezes for 3 seconds, it lets go of the board and the belt stops.
 - **Gen 6 and earlier (FitPro 1):** the belt can keep running. On a Gen 5 C 1750 it held its speed until the console's Stop button was pressed. Use the safety key, or that button.
 
+## Updating
+
+Installing an update closes STRIDE, so the section above applies. Step off and take out the safety key first. STRIDE won't begin until the belt and deck have been still for 10 seconds, but it can't watch them while it's being replaced.
+
 ## What STRIDE does to keep you safe
 
 - **You set the speed.** Guided workouts suggest a pace; they never change it. In an interval workout the belt goes to the speed you set when you press **Rest** or **Interval**, gaining 1 km/h a second or losing 2. The belt changes speed by itself only to warm up, resume, cool down and stop. If you set a target, the cool-down starts by itself when you reach it.

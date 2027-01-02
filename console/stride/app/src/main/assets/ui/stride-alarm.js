@@ -19,8 +19,8 @@
 
   function build() {
     root = global.STRIDE_SKIN.sheet('alarm');
-    /* Above the sleep screen, which is the highest of the rest at 80. */
-    root.style.zIndex = 100;
+    /* Above Settings, which is at 9000 and is where an update is run from. */
+    root.style.zIndex = 10000;
     root.innerHTML =
       '<div style="position:absolute;left:40px;top:40px;width:1200px;height:720px;border:4px solid var(--red);border-radius:var(--r);' +
       'background:var(--redBg);color:var(--redInk);text-align:center">' +

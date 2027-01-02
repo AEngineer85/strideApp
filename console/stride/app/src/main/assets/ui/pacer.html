@@ -175,6 +175,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 #btnBack{left:36px;top:690px}
 #btnBegin{right:36px;top:690px}
 #btnSettings{right:36px;top:690px}
+#btnUpdate{left:36px;top:690px;width:290px}
+#btnUpdate .lab{color:#fff}
 
 /* ===================== live ============================================== */
 .tag{position:absolute;top:28px;height:44px;line-height:42px;padding:0 20px;
@@ -457,6 +459,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="ask" style="top:120px" id="greeting">Morning! Who&rsquo;s up?</div>
     <div class="row4" id="people"></div>
     <button class="pill" id="btnSettings"><span class="lab">SETTINGS</span></button>
+    <button class="pill" id="btnUpdate" style="display:none"><span class="lab">UPDATE AVAILABLE</span></button>
   </div>
 
 
@@ -871,6 +874,8 @@ function buildUis(){
    eight sections of real configuration maintained in five places is how
    the copy nobody opens stops matching the store. */
 tap($('btnSettings'), () => STRIDE_SETTINGS.open());
+/* Shown by stride-settings.js, and only when there is a new version. */
+tap($('btnUpdate'), () => STRIDE_SETTINGS.open('about'));
 if ($('btnUiClose')) tap($('btnUiClose'), () => STRIDE_SETTINGS.close());
 
 /* ---- controls ------------------------------------------------------------ */

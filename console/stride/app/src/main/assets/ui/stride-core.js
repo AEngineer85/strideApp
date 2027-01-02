@@ -1542,6 +1542,38 @@ function stub() {
     global.setTimeout(function () { pretendBoard = 'ready'; }, 1000);
   };
 
+  /* `?update=available` pretends there is a new version, and UPDATE plays the
+     whole thing through. Also: current, belt, settling, permission, updated,
+     or any reason in TROUBLE, in stride-settings.js. */
+  var upd = (/[?&]update=([a-z]+)/.exec(global.location.search) || [])[1];
+  if (upd) {
+    var U = { enabled: true, auto: true, state: 'idle', installed: '1.1.0', available: true,
+              version: '1.2.0', size: 4100000, got: 0, moves: true, why: '', error: '', allowed: true,
+              checkedAt: Date.now(), updated: false, updatedMoves: true,
+              notes: [{ title: 'Interval workouts', text: 'Set a rest pace and an interval pace, and switch with one press.', moves: true },
+                      { title: 'Workout history', text: 'Look back at past workouts, with totals for the week and month.', moves: false }] };
+    if (upd === 'current') U.available = false;
+    else if (upd === 'belt' || upd === 'settling') U.why = upd;
+    else if (upd === 'permission') U.allowed = false;
+    else if (upd === 'updated') { U.updated = true; U.available = false; U.installed = '1.2.0'; }
+    else if (upd !== 'available') U.error = upd;
+    var tell = function () { global.STRIDE_SETTINGS.updateChanged(JSON.parse(JSON.stringify(U))); };
+    var playing = 0;
+    s.updateJson = function () { return JSON.stringify(U); };
+    s.checkUpdate = function () { U.state = 'checking'; U.error = ''; global.setTimeout(function () { U.state = 'idle'; tell(); }, 900); };
+    s.allowUpdates = function () { U.allowed = true; U.error = ''; };
+    s.ackUpdate = function () { U.updated = false; };
+    s.cancelUpdate = function () { global.clearInterval(playing); U.state = 'idle'; };
+    s.startUpdate = function () {
+      U.state = 'downloading'; U.got = 0; U.error = '';
+      playing = global.setInterval(function () {
+        if (U.state === 'downloading') { U.got = Math.min(U.size, U.got + 300000); if (U.got === U.size) U.state = 'installing'; }
+        else { global.clearInterval(playing); U.state = 'idle'; U.available = false; U.updated = true; U.installed = '1.2.0'; }
+        tell();
+      }, 250);
+    };
+  }
+
   var pretendUi = 'original';
   s.currentUi = function () { return pretendUi; };
   s.availableUis = function () {

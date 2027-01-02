@@ -11,6 +11,15 @@
             <certificates src="@raw/isrg_root_x1" />
         </trust-anchors>
     </domain-config>
+    <!-- Updates. GitHub's file host uses Let's Encrypt too. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </domain-config>
     <!-- Linked Strava accounts. Same reason, in case Strava's certificate is from there too. -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">strava.com</domain>

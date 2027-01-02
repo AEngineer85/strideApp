@@ -1024,6 +1024,11 @@ class MainActivity : Activity() {
 
     /** True, and says so on screen, when there is no treadmill to start. */
     private fun refuseStart(): Boolean {
+        // STRIDE is about to go down, and the belt must not be running when it does.
+        if (updater.locked) {
+            Log.w(TAG, "start refused — an update is under way")
+            return true
+        }
         val link = boardLink()
         if (link.canStart) return false
         Log.w(TAG, "start refused — board is ${link.key}")
@@ -1600,6 +1605,7 @@ class MainActivity : Activity() {
 
         /** Incline has no interlock — the board services it in any state. */
         @JavascriptInterface fun incline(delta: Double) {
+            if (updater.locked) return
             // Touching the hill takes it back from the plan until the next
             // segment. Same rule as speed abandoning its ramp: the person on the
             // treadmill outranks the schedule.
@@ -1888,6 +1894,14 @@ class MainActivity : Activity() {
                 ?: "FitPro · device 0x%02x".format(deviceId))
             .put("android", android.os.Build.VERSION.RELEASE)
             .toString()
+
+        // --- updates. See [Updater].
+        @JavascriptInterface fun updateJson(): String = updater.json().toString()
+        @JavascriptInterface fun checkUpdate() = updater.check(byHand = true)
+        @JavascriptInterface fun startUpdate() = updater.start()
+        @JavascriptInterface fun cancelUpdate() = updater.cancel()
+        @JavascriptInterface fun allowUpdates() { runOnUiThread { updater.openPermission() } }
+        @JavascriptInterface fun ackUpdate() = updater.acknowledge()
 
         @JavascriptInterface fun resetSettings(): String {
             cfg.resetSettings()
@@ -2289,6 +2303,41 @@ class MainActivity : Activity() {
 
     /** The page's bridge, kept so native code can call it too (the pairing dialog wakes the screen). */
     private val bridge by lazy { Bridge() }
+
+    private val updateGate = UpdateGate()
+    private val updater by lazy {
+        Updater(this,
+            autoCheck = { cfg.updateCheck() },
+            onWelcome = { session == Session.WELCOME },
+            why = { updateGate.why(SystemClock.elapsedRealtime(), session) },
+            changed = ::pushUpdate)
+    }
+    private val updateTick = object : Runnable {
+        override fun run() {
+            updater.tick()
+            mainHandler.postDelayed(this, Updater.TICK_MS)
+        }
+    }
+
+    private fun pushUpdate() {
+        val json = updater.json().toString().replace("\u2028", "").replace("\u2029", "")
+        runOnUiThread {
+            if (!isDestroyed) web.evaluateJavascript(
+                "window.STRIDE_SETTINGS && STRIDE_SETTINGS.updateChanged($json)", null)
+        }
+    }
+
+    /** What the board has just said, for [UpdateGate]. */
+    private fun watchForUpdate() {
+        val waiting = pendingWrite
+        updateGate.saw(SystemClock.elapsedRealtime(),
+            beltKph = beltStillKph(),
+            beltBusy = stopping || idleWhenStopped || waiting?.containsKey(FitPro.Field.KPH) == true ||
+                waiting?.containsKey(FitPro.Field.WORKOUT_MODE) == true,
+            grade = lastActualGrade,
+            deckBusy = levelling || waiting?.containsKey(FitPro.Field.GRADE) == true)
+        updater.moved()
+    }
 
     /** The open "pair this phone?" dialog, if any. Main thread only. */
     private var pairDialog: android.app.AlertDialog? = null
@@ -3422,6 +3471,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbWitness, witness, Context.RECEIVER_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(usbWitness, witness)
 
+        mainHandler.postDelayed(updateTick, Updater.TICK_MS)
         acquireBoard()
     }
 
@@ -3548,6 +3598,7 @@ class MainActivity : Activity() {
             mainHandler.postDelayed(deepSleepRunnable, DEEP_SLEEP_AFTER_DIM_MS)
             Log.i(TAG, "sleep: panel resumed -> stage 1 (dim clock)")
         }
+        updater.resumed()
         if (!running) acquireBoard()
     }
 
@@ -4150,6 +4201,7 @@ class MainActivity : Activity() {
 
             val snap = accumulate(v)
             lastSnap = snap
+            watchForUpdate()
             walkTrace.tick(snap, SystemClock.elapsedRealtime())
             runRecorder.frame(snap)
             watchSlip(snap)
@@ -5129,6 +5181,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         running = false
+        mainHandler.removeCallbacks(updateTick)
+        updater.close()
         phoneLink.stop()
         stravaSetup.close()
         strava.stop()

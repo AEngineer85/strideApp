@@ -159,6 +159,50 @@
     '.sx-empty{margin-top:14px;padding:26px;border-radius:18px;text-align:center;',
     '  border:2px dashed #1e3068;color:#44548a;font-size:16px;line-height:1.5}',
 
+    /* --- updates --- */
+    '.sx-nav .sx-new{margin-left:auto;width:12px;height:12px;border-radius:50%;background:#39e0ff}',
+    '.sx-card{margin-top:4px;padding:26px 28px;border-radius:22px;background:rgba(22,37,90,.45);',
+    '  border:2px solid #31488c}',
+    '.sx-card.sx-go{border-color:#39e0ff}',
+    '.sx-card.sx-bad{border-color:#ff5c7a}',
+    '.sx-card-top{display:flex;align-items:center}',
+    '.sx-card-top>div{flex:1;min-width:0;margin-right:24px}',
+    '.sx-card-t{font-size:27px;font-weight:300}',
+    '.sx-card-d{margin-top:6px;font-size:16px;font-weight:300;line-height:1.45;color:#9fb0dc}',
+    '.sx-card .sx-pill{flex:none}',
+    '.sx-pill.sx-big{height:64px;padding:0 34px;background:#39e0ff;border-color:#39e0ff;color:#050b1f;font-size:18px}',
+    '.sx-pill.sx-off{background:none;border:2px dashed #31488c;color:#7f92c4}',
+    '.sx-why{margin-top:18px;padding-top:18px;border-top:1px solid #31488c;font-size:18px;',
+    '  font-weight:300;line-height:1.45;color:#ffcf96}',
+    '.sx-notes{margin-top:20px;padding-top:4px;border-top:1px solid #31488c}',
+    '.sx-newrow{display:flex;align-items:center;margin-top:16px}',
+    '.sx-newrow>div{flex:1;min-width:0;margin-right:20px}',
+    '.sx-newrow-t{font-size:19px;font-weight:300}',
+    '.sx-moves{flex:none;padding:5px 10px;border:1px solid #ffb25c;border-radius:8px;',
+    '  color:#ffb25c;font-size:13px;letter-spacing:.08em}',
+
+    '.sx-up{position:absolute;top:0;right:0;bottom:0;left:0;z-index:30;display:none;',
+    '  background:#050b1f;padding:64px 90px}',
+    '.sx-up.sx-on{display:block}',
+    '.sx-up-h{font-size:44px;font-weight:200}',
+    '.sx-up-d{margin-top:12px;font-size:20px;font-weight:300;line-height:1.45;color:#9fb0dc}',
+    '.sx-up-steps{display:flex;margin:32px -10px 0}',
+    '.sx-up-step{flex:1;margin:0 10px;padding:24px 26px 26px;border-radius:22px;',
+    '  background:rgba(22,37,90,.45);border:2px solid #31488c}',
+    '.sx-up-n{font-size:42px;font-weight:200;color:#39e0ff}',
+    '.sx-up-t{margin-top:10px;font-size:23px;font-weight:300}',
+    '.sx-up-line{display:flex;justify-content:space-between;margin-top:34px;font-size:18px;font-weight:300}',
+    '.sx-up-line span:last-child{color:#9fb0dc}',
+    '.sx-up-bar{margin-top:12px;height:14px;border-radius:7px;background:#1e3068;overflow:hidden}',
+    '.sx-up-bar i{display:block;height:14px;border-radius:7px;background:#39e0ff}',
+    '.sx-up-foot{position:absolute;left:90px;right:90px;bottom:56px}',
+    '.sx-up-mid{max-width:800px;margin:50px auto 0;text-align:center}',
+    '.sx-up-ok{width:92px;height:92px;margin:0 auto 26px;border:2px solid #5dff9b;border-radius:50%}',
+    '.sx-up-ok svg{display:block;width:46px;height:46px;margin:21px}',
+    '.sx-up-warn{margin:32px 0;padding:24px 30px;border:2px solid #ffb25c;border-radius:22px;',
+    '  background:rgba(60,38,10,.35);text-align:left;font-size:18px;font-weight:300;line-height:1.5}',
+    '.sx-up-warn b{display:block;margin-bottom:6px;font-size:22px;font-weight:300;color:#ffcf96}',
+
     '.sx-uis{display:flex;flex-wrap:wrap;margin-top:6px}',
     '.sx-uicard{width:196px;margin:0 14px 14px 0;padding:13px 13px 18px;border-radius:22px;text-align:center;',
     '  background:rgba(22,37,90,.4);border:2px solid #1e3068;color:#eaf0ff}',
@@ -1577,8 +1621,19 @@
     var sc = head(pane, 'About', 'What this is talking to, and what it is.');
     var a = {};
     try { a = JSON.parse(bridge().about()); } catch (e) {}
+    readUpdate();
+    if (U.enabled) {
+      var card = el('div', 'sx-slot');
+      sc.appendChild(card);
+      drawUpdateCard(card);
+      // The belt stopping, or a check finishing, changes what the card says.
+      pane.sxTick = function () { readUpdate(); drawUpdateCard(card); drawOverlay(); };
+    }
     var g = group('');
     g.appendChild(row('STRIDE', '', el('div', 'sx-ro', a.version)));
+    if (U.enabled) g.appendChild(row('Check for updates',
+      'Once a day, over wifi. Installing one always waits for you.',
+      toggle('update_check', U.auto)));
     g.appendChild(row('Treadmill board', 'Detected over USB serial at start-up.',
       el('div', 'sx-ro', a.board || '—')));
     g.appendChild(row('Console', '', el('div', 'sx-ro', 'Android ' + a.android)));
@@ -1593,6 +1648,215 @@
       })));
     sc.appendChild(g2);
   }
+
+  /* ---- updates -------------------------------------------------------------
+     Kotlin does the work and owns the answer (Updater.kt). This draws it: a
+     card on the About page, a full screen while STRIDE is updating, and the
+     notice on each interface's home screen. */
+  var U = {};
+  var drawnCard = '', drawnUp = '';
+
+  function readUpdate() {
+    if (!has('updateJson')) return;
+    try { U = JSON.parse(bridge().updateJson()) || {}; } catch (e) {}
+  }
+  function call(fn) { try { bridge()[fn](); } catch (e) {} readUpdate(); drawUpdate(); }
+
+  var TROUBLE = {
+    internet: "The treadmill couldn't reach GitHub. Check its wifi.",
+    date: "The treadmill's date is wrong, and a secure download needs the right one. Set it in Android's settings.",
+    secure: "The treadmill couldn't make a secure connection to GitHub.",
+    file: "The file didn't match what was published, so it was deleted.",
+    signature: "The file wasn't signed with your key, so it was deleted.",
+    other: "The file wasn't the treadmill version of STRIDE, so it was deleted.",
+    moved: 'The belt or the deck moved, or a workout was open. Make sure everything is still, then try again.',
+    board: "The treadmill's motor board stopped answering, so STRIDE couldn't be sure the belt was still.",
+    space: 'There is not enough free space on the treadmill.',
+    blocked: "This treadmill's Android doesn't allow apps to install updates.",
+    permission: 'Android needs to allow STRIDE to install apps.',
+    android: "Android couldn't install it."
+  };
+  var WHY = {
+    workout: 'You can update from the home screen, with no workout open.',
+    belt: "You can update once the belt has stopped. If nobody is using it, press the treadmill's own Stop button or pull the safety key.",
+    deck: 'You can update once the deck has stopped moving.',
+    settling: 'Making sure nothing is moving. This takes about 10 seconds.',
+    board: "The treadmill's motor board isn't answering, so STRIDE can't be sure the belt is still."
+  };
+
+  function mb(n) { return (n / 1e6).toFixed(1); }
+  function text(tag, cls, s) { var e = el(tag, cls); e.textContent = s; return e; }
+
+  function checkedText() {
+    if (!U.checkedAt) return 'Not checked since STRIDE started.';
+    var d = new Date(U.checkedAt), h = d.getHours(), m = ('0' + d.getMinutes()).slice(-2);
+    var t = S && S.clock_24 ? h + ':' + m : (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM');
+    var today = d.toDateString() === new Date().toDateString();
+    return 'Checked ' + (today ? 'today' : 'on ' + d.toDateString().slice(0, 10)) + ' at ' + t + '.';
+  }
+
+  function drawUpdateCard(slot) {
+    // Redrawn only when it would look different, or a press in progress is lost.
+    var key = JSON.stringify([U, currentSection]);
+    if (slot.firstChild && key === drawnCard) return;
+    drawnCard = key;
+    slot.innerHTML = '';
+    var c = el('div', 'sx-card'), top = el('div', 'sx-card-top'), words = el('div');
+    c.appendChild(top);
+    top.appendChild(words);
+    function say(title, line) {
+      words.appendChild(text('div', 'sx-card-t', title));
+      words.appendChild(text('div', 'sx-card-d', line));
+    }
+    function key_(label, cls, fn) { top.appendChild(press(el('button', 'sx-pill ' + cls, label), fn)); }
+
+    if (U.state === 'checking') {
+      say('Looking for updates', 'You have version ' + U.installed + '.');
+    } else if (U.error) {
+      c.classList.add('sx-bad');
+      say(U.available ? "The update didn't install" : "STRIDE couldn't check for updates",
+          TROUBLE[U.error] || TROUBLE.android);
+      words.appendChild(text('div', 'sx-card-d', "You're still on version " + U.installed + '.'));
+      if (U.error === 'permission') key_('ALLOW', '', function () { call('allowUpdates'); });
+      else key_('TRY AGAIN', '', function () { 
+        // A file that was wrong may have been replaced since, so look again.
+        var stale = U.error === 'file' || U.error === 'signature' || U.error === 'other';
+        call(U.available && !U.why && !stale ? 'startUpdate' : 'checkUpdate');
+       });
+    } else if (U.available) {
+      say('Version ' + U.version + ' is ready',
+          'You have ' + U.installed + '. The download is ' + mb(U.size) + ' MB.');
+      if (!U.allowed) {
+        key_('ALLOW', 'sx-go', function () { call('allowUpdates'); });
+        c.appendChild(text('div', 'sx-why',
+          'First, Android needs to allow STRIDE to install apps. Press ALLOW, turn it on, then come back here.'));
+      } else if (U.why) {
+        var off = el('button', 'sx-pill sx-big sx-off', 'UPDATE');
+        off.disabled = true;
+        top.appendChild(off);
+        c.appendChild(text('div', 'sx-why', WHY[U.why] || WHY.board));
+      } else {
+        c.classList.add('sx-go');
+        key_('UPDATE', 'sx-big', function () { call('startUpdate'); });
+      }
+      if (U.notes && U.notes.length) {
+        var ns = el('div', 'sx-notes');
+        U.notes.forEach(function (n) {
+          var r = el('div', 'sx-newrow'), w = el('div');
+          w.appendChild(text('div', 'sx-newrow-t', n.title));
+          if (n.text) w.appendChild(text('div', 'sx-card-d', n.text));
+          r.appendChild(w);
+          if (n.moves) r.appendChild(el('span', 'sx-moves', 'CHANGES BELT OR DECK'));
+          ns.appendChild(r);
+        });
+        c.appendChild(ns);
+      }
+    } else {
+      say(U.checkedAt ? 'Version ' + U.installed + ' is the newest' : 'Version ' + U.installed, checkedText());
+      key_('CHECK NOW', '', function () { call('checkUpdate'); });
+    }
+    slot.appendChild(c);
+  }
+
+  function upStep(n, title, line) {
+    var s = el('div', 'sx-up-step');
+    s.appendChild(text('div', 'sx-up-n', n));
+    s.appendChild(text('div', 'sx-up-t', title));
+    s.appendChild(text('div', 'sx-card-d', line));
+    return s;
+  }
+
+  function busy() { return U.state === 'downloading' || U.state === 'installing'; }
+
+  function drawOverlay() {
+    if (!root) return;
+    var up = root.querySelector('.sx-up');
+    var mode = busy() ? U.state : U.updated ? 'updated' : '';
+    up.classList.toggle('sx-on', !!mode);
+    if (mode !== drawnUp) {
+      drawnUp = mode;
+      up.innerHTML = '';
+      if (mode === 'updated') {
+        var mid = el('div', 'sx-up-mid');
+        mid.appendChild(el('div', 'sx-up-ok', '<svg viewBox="0 0 24 24" fill="none" stroke="#5dff9b" ' +
+          'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>'));
+        mid.appendChild(text('div', 'sx-up-h', "You're on version " + U.installed));
+        mid.appendChild(text('div', 'sx-up-d', 'Your people, settings and workouts are still here.'));
+        var w = el('div', 'sx-up-warn');
+        w.appendChild(text('b', '', U.updatedMoves ? 'This version changes how the belt or deck moves'
+                                                   : 'Put the safety key back in'));
+        w.appendChild(text('span', '', U.updatedMoves
+          ? 'Put the safety key back in, and try it with nobody on the belt: start, change speed, pause and stop. ' +
+            'Then start again and pull the safety key.'
+          : 'Clip it to yourself before you start, as always.'));
+        mid.appendChild(w);
+        mid.appendChild(press(el('button', 'sx-pill sx-big', 'GOT IT'), function () {
+          call('ackUpdate');
+          U.updated = false;
+          drawOverlay();
+          close();
+        }));
+        up.appendChild(mid);
+      } else if (mode) {
+        up.appendChild(text('div', 'sx-up-h',
+          mode === 'downloading' ? 'While this downloads' : 'Android will ask you to confirm'));
+        up.appendChild(text('div', 'sx-up-d', mode === 'downloading'
+          ? 'STRIDE has to close to update itself, so make sure nobody is on the belt.'
+          : 'Press INSTALL on its question. STRIDE then closes, and opens again by itself. ' +
+            "If it doesn't, tap the STRIDE icon."));
+        var steps = el('div', 'sx-up-steps');
+        steps.appendChild(upStep(1, 'Step off the belt', 'Stand beside the treadmill until STRIDE is back.'));
+        steps.appendChild(upStep(2, 'Take out the safety key', "The belt can't run without it, whatever the screen is doing."));
+        steps.appendChild(upStep(3, 'Leave the power on', "Don't switch off at the wall until it finishes."));
+        up.appendChild(steps);
+        var line = el('div', 'sx-up-line');
+        line.appendChild(el('span', 'sx-up-what'));
+        line.appendChild(el('span', 'sx-up-got'));
+        up.appendChild(line);
+        up.appendChild(el('div', 'sx-up-bar', '<i></i>'));
+        var foot = el('div', 'sx-up-foot');
+        foot.appendChild(press(el('button', 'sx-pill', 'CANCEL'), function () { call('cancelUpdate'); }));
+        up.appendChild(foot);
+      }
+    }
+    if (busy()) {
+      var part = U.size ? Math.min(1, U.got / U.size) : 0;
+      up.querySelector('.sx-up-what').textContent =
+        U.state === 'installing' ? 'Waiting for Android'
+        : part < 1 ? 'Downloading version ' + U.version : 'Checking the file, and that nothing is moving';
+      up.querySelector('.sx-up-got').textContent = mb(U.got) + ' of ' + mb(U.size) + ' MB';
+      up.querySelector('.sx-up-bar i').style.width = (part * 100).toFixed(1) + '%';
+    }
+  }
+
+  function drawUpdate() {
+    var b = document.getElementById('btnUpdate');
+    if (b) b.style.display = U.enabled && U.available ? '' : 'none';
+    if ((busy() || U.updated) && !isOpen()) open('about');
+    if (!root) return;
+    var nav = root.querySelector('.sx-nav[data-go=about]');
+    var dot = nav.querySelector('.sx-new');
+    if (U.available && !dot) nav.appendChild(el('span', 'sx-new'));
+    if (!U.available && dot) nav.removeChild(dot);
+    var slot = root.querySelector('.sx-slot');
+    if (slot) drawUpdateCard(slot);
+    drawOverlay();
+  }
+
+  /** From Kotlin, whenever something about an update changes. */
+  function updateChanged(u) { U = u || {}; drawUpdate(); }
+
+  /* Each interface puts the console to sleep after a few idle minutes, and
+     closes this screen first. An update is not idle. */
+  setInterval(function () {
+    if (!busy()) return;
+    var e = document.createEvent('Event');
+    e.initEvent('mousedown', false, false);
+    document.dispatchEvent(e);
+  }, 30000);
+
+  /* After the interface's own script, which makes the bridge in a browser. */
+  global.addEventListener('load', function () { readUpdate(); drawUpdate(); });
 
   /* ---- build ------------------------------------------------------------- */
   var currentSection = 'people';
@@ -1698,6 +1962,7 @@
 
     root.appendChild(rail);
     root.appendChild(el('div', 'sx-panel'));
+    root.appendChild(el('div', 'sx-up'));
     mount.appendChild(root);
   }
 
@@ -1706,6 +1971,8 @@
     if (typeof section === 'string') currentSection = section;
     rebuild();
     shadowHost.style.display = 'block';
+    readUpdate();
+    drawUpdate();
     // Only the visible section ticks — polling a bridge for a heart rate while
     // looking at the broker settings is work nobody asked for.
     poll = setInterval(function () {
@@ -1732,5 +1999,6 @@
 
   function isOpen() { return !!shadowHost && shadowHost.style.display !== 'none'; }
 
-  global.STRIDE_SETTINGS = { open: open, close: close, isOpen: isOpen, routeFetched: routeFetched };
+  global.STRIDE_SETTINGS = { open: open, close: close, isOpen: isOpen, routeFetched: routeFetched,
+                             updateChanged: updateChanged };
 })(this);
