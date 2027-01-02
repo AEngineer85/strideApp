@@ -570,6 +570,11 @@ function adapt(raw) {
                    off 220-minus-a-guess would be inventing physiology. */
                 hrMax: raw.hrMax || 0,
 
+                /* Where the walker's five zones start, in bpm; empty for none.
+                   Nobody has been picked on the welcome screen, so the last
+                   walker's zones are not applied to whoever is there now. */
+                hrZones: raw.mode === 'welcome' ? [] : raw.hrZones || [],
+
                 /* Seconds per zone, index 0-5, where 0 is below zone 1. Empty
                    when there is no maximum to divide by. */
                 zones: raw.zoneSecs || [],
@@ -623,6 +628,45 @@ var ZONES = [
   { key: 'z5', name: 'Maximum',   from: 0.90, colour: '#d75d5d' }
 ];
 
+/* Zone 1-5 for a reading, 0 for below zone 1, -1 when there is no reading or
+   no zones to put it in. [starts] is where each zone begins — see HrZones.kt. */
+function zoneOf(bpm, starts) {
+  if (!(bpm > 0) || !starts || starts.length !== 5) return -1;
+  var z = 0;
+  while (z < 5 && bpm >= starts[z]) z++;
+  return z;
+}
+
+/**
+ * The label that goes beside a heart rate: "Z4 Hard", or "Z4" when [short].
+ *
+ * Sized in em, so a theme sets its size with font-size on whatever holds it,
+ * and the same five colours on every theme. Empty when there is nothing to say.
+ */
+function zoneHtml(bpm, starts, short) {
+  var z = zoneOf(bpm, starts);
+  if (z < 0) return '';
+  var text = z ? 'Z' + z + (short ? '' : ' ' + ZONES[z].name) : short ? '&lt;Z1' : 'Below Z1';
+  return '<span style="display:inline-block;box-sizing:border-box;height:1.6em;padding:0 .6em;border-radius:.8em;' +
+    'font-family:Arial,sans-serif;font-weight:700;letter-spacing:0;text-transform:none;text-shadow:none;' +
+    'white-space:nowrap;text-align:center;' +
+    (z ? 'line-height:1.6em;background:' + ZONES[z].colour + ';color:#10161a'
+       : 'line-height:1.4em;border:.1em solid') + '">' + text + '</span>';
+}
+
+/* The same, kept up to date in [el]. Written only when it changes, because
+   this is called on every 5 Hz frame. */
+function zoneTag(el, bpm, starts, short) {
+  var html = zoneHtml(bpm, starts, short);
+  if (el.zoneTagHtml === html) return;
+  el.zoneTagHtml = html;
+  el.innerHTML = html;
+  el.style.display = html ? '' : 'none';
+}
+
+/* What a summary says in place of time in each zone. */
+var NO_ZONES = 'Set your heart rate zones in Settings to see time in each zone.';
+
 /**
  * Turn the raw per-zone seconds into rows worth drawing.
  *
@@ -645,7 +689,7 @@ function zoneRows(zones) {
     var secs = zones[i] || 0;
     if (secs <= 0) continue;
     total += secs;
-    rows.push({ zone: i, name: ZONES[i].name, colour: ZONES[i].colour, secs: secs });
+    rows.push({ zone: i, name: 'Z' + i + ' ' + ZONES[i].name, colour: ZONES[i].colour, secs: secs });
   }
   if (!total) return [];
   for (i = 0; i < rows.length; i++) rows[i].share = rows[i].secs / total;
@@ -661,12 +705,16 @@ function zoneRows(zones) {
  *
  * Returns what to say when there is no heart rate to draw, or ''.
  */
-function effort(el, avg, peak, zones) {
+function effort(el, avg, peak, zones, starts) {
   var html = '', rows = zoneRows(zones), i;
+  function tag(bpm) {
+    var t = zoneHtml(Math.round(bpm), starts, true);
+    return t && ' <span style="font-size:15px;margin-left:5px">' + t + '</span>';
+  }
   if (avg > 0) {
     html = '<div style="font-size:19px;line-height:24px"><b>' + Math.round(avg) +
-      '</b> <span class="effd">bpm avg</span> &nbsp; <b>' + Math.round(peak) +
-      '</b> <span class="effd">peak</span></div>';
+      '</b> <span class="effd">bpm avg</span>' + tag(avg) + ' &nbsp; <b>' + Math.round(peak) +
+      '</b> <span class="effd">peak</span>' + tag(peak) + '</div>';
     if (rows.length) {
       html += '<div style="display:flex;height:14px;margin:8px 0;border-radius:7px;overflow:hidden">';
       for (i = 0; i < rows.length; i++) {
@@ -682,7 +730,7 @@ function effort(el, avg, peak, zones) {
       }
       html += '</div>';
     } else {
-      html += '<div class="effd" style="font-size:17px;margin-top:8px">Add your age in Settings to see time in each zone.</div>';
+      html += '<div class="effd" style="font-size:17px;margin-top:8px">' + NO_ZONES + '</div>';
     }
   }
   if (el.effortHtml !== html) { el.effortHtml = html; el.innerHTML = html; }
@@ -1864,7 +1912,7 @@ function demo(opts) {
       speed: speed, incline: guided ? step.incline : 1.5,
       targetSpeed: speed, targetIncline: guided ? step.incline : 1.5,
       distance: Math.round(dist), elapsed: Math.round(t),
-      calories: Math.round(cals), pulse: 0, fan: q.fan ? +q.fan : 2,
+      calories: Math.round(cals), pulse: q.bpm ? +q.bpm : q.hr ? 148 : 0, fan: q.fan ? +q.fan : 2,
       workout: 'workout', dmk: q.dmk === '1',
       /* ?screen=summary&runaway=5.6 is a belt that won't stop. */
       runawayKph: +q.runaway || 0,
@@ -1872,8 +1920,10 @@ function demo(opts) {
       phaseTotal: phase === 'warmup' ? 180 : phase === 'cooldown' ? 180 : 0, boardMode: 2,
       avgSpeed: 5.2, maxSpeed: 6.1, avgIncline: 3.4, maxIncline: 9.5,
       who: 'Sam',
-      /* ?hr=1 wore a strap; ?hr=noage did too, with no age on file. */
+      /* ?hr=1 wore a strap; ?hr=noage did too, with no zones set. &bpm=90
+         is any other reading. */
       avgPulse: q.hr ? 132 : 0, maxPulse: q.hr ? 164 : 0,
+      hrZones: q.hr === '1' ? [98, 116, 132, 146, 164] : [],
       zoneSecs: q.hr === '1' ? [40, 65, 130, 182, 84, 11] : [],
       plan: guided ? 'Rolling hills' : '',
       segment: guided ? idx : 0, segments: guided ? steps.length : 0,
@@ -2072,6 +2122,9 @@ global.STRIDE = {
 
   ZONES: ZONES,
   zoneRows: zoneRows,
+  zoneHtml: zoneHtml,
+  zoneTag: zoneTag,
+  NO_ZONES: NO_ZONES,
   effort: effort,
   beatStyle: beatStyle,
 

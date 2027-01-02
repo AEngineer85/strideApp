@@ -235,9 +235,12 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
   box-shadow:0 10px 20px rgba(29,47,58,.26),inset 0 3px 0 #fffdf7,inset 0 -4px 0 #e2dac8}
 .sum .card .kk{font-size:16px;letter-spacing:.05em;color:var(--dim)}
 .sum .hr{margin-top:4px;font-size:34px}
-.sum .hr small{font-size:17px;font-weight:500;margin:0 16px 0 6px}
+.sum .hr small{font-size:17px;font-weight:500;margin:0 6px 0 6px}
+.ztag{display:inline-block;font-size:15px;min-width:10px;margin-right:12px;vertical-align:middle;position:relative;top:-2px}
+#hrTopZone{font-size:18px;margin-left:11px;vertical-align:middle;position:relative;top:-2px}
+#hrZone{font-size:15px;margin-left:8px;vertical-align:middle;position:relative;top:-2px}
 .zrow{display:flex;align-items:center;height:38px;font-size:18px}
-.zrow .zn{width:108px}
+.zrow .zn{width:122px;white-space:nowrap}
 .zrow .zt{flex:1;height:18px;border-radius:9px;background:#e2dac8;overflow:hidden}
 .zrow .zf{height:18px;border-radius:9px}
 .zrow .zv{width:74px;text-align:right}
@@ -318,7 +321,7 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 <div class="screen" id="scLive">
   <div class="top" style="left:32px" id="tagLeft">&mdash;</div>
   <div class="badge" id="badge">WORKING OUT</div>
-  <div class="top" style="right:32px" id="hrTop"><span id="heart"></span><span id="hrTopN"></span> bpm</div>
+  <div class="top" style="right:32px" id="hrTop"><span id="heart"></span><span id="hrTopN"></span> bpm<span id="hrTopZone" style="display:none"></span></div>
 
   <div class="gauge" style="left:32px"><div class="k">INCLINE</div>
     <div class="v"><span class="clay" id="incline"></span><small>%</small></div><div class="t" id="inclineNote">yours</div></div>
@@ -333,7 +336,7 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
     <div class="stat"><div class="k">DISTANCE</div><div class="v"><span id="dist">0.00</span><small data-u="dist">km</small></div></div>
     <div class="stat"><div class="k">CLIMBED</div><div class="v"><span id="climb">0</span><small>m</small></div></div>
     <div class="stat"><div class="k">CALORIES</div><div class="v"><span id="cals">0</span></div></div>
-    <div class="stat"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span></div></div>
+    <div class="stat"><div class="k">HEART RATE</div><div class="v"><span id="hr"></span><span id="hrZone" style="display:none"></span></div></div>
   </div>
 
   <div class="coach" id="coach"><div class="w">COACH</div><div class="x">TAP TO CLOSE</div><div class="t" id="coachText"></div></div>
@@ -975,6 +978,8 @@ window.render = function(raw) {
   $('cals').textContent  = nf(s.session.calories);
   $('climb').textContent = Math.round(upM);
   renderHeart(s.session.pulse);
+  STRIDE.zoneTag($('hrTopZone'), s.session.pulse, s.session.hrZones);
+  STRIDE.zoneTag($('hrZone'), s.session.pulse, s.session.hrZones, true);
 
   const lamps = $('btnFan').querySelectorAll('.lamp');
   /* Three speeds, then a blue one for AUTO, lit by itself: the board picks the speed. */
@@ -1053,11 +1058,12 @@ function renderSummary(s, planned) {
   $('sumInc').textContent = s.session.maxIncline.toFixed(1);
 
   const avg = s.session.avgPulse, peak = s.session.maxPulse, rows = STRIDE.zoneRows(s.session.zones);
-  $('sumHr').innerHTML = avg > 0 ? avg + '<small>average</small>' + peak + '<small>peak</small>' : '';
+  const tag = bpm => '<span class="ztag">' + STRIDE.zoneHtml(bpm, s.session.hrZones, true) + '</span>';
+  $('sumHr').innerHTML = avg > 0 ? avg + '<small>average</small>' + tag(avg) + peak + '<small>peak</small>' + tag(peak) : '';
   $('sumZones').innerHTML = rows.map(r => '<div class="zrow"><div class="zn">' + STRIDE.esc(r.name) + '</div><div class="zt"><div class="zf" style="width:' +
     (r.share * 100).toFixed(1) + '%;background:' + r.colour + '"></div></div><div class="zv">' + Math.round(r.secs / 60) + ' min</div></div>').join('');
   $('sumZonesNone').textContent = rows.length ? '' : avg > 0
-    ? 'Add your age in Settings to see time in each zone.' : 'No heart rate recorded for this workout.';
+    ? STRIDE.NO_ZONES : 'No heart rate recorded for this workout.';
 
   const best = s.session.achievements.slice(0, 4);
   $('sumLand').style.display = planned ? '' : 'none';

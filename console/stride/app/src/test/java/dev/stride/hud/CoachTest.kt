@@ -134,6 +134,7 @@ class CoachTest {
         avgPulse: Int = pulse,
         maxPulse: Int = pulse,
         hrMax: Int = 170,
+        hrZones: List<Int> = emptyList(),
         who: String = "Keran",
         plan: String = "",
         segment: Int = 0,
@@ -175,6 +176,7 @@ class CoachTest {
         avgPulse = avgPulse,
         maxPulse = maxPulse,
         hrMax = hrMax,
+        hrZones = hrZones,
         who = who,
         plan = plan,
         segment = segment,
@@ -438,6 +440,28 @@ class CoachTest {
         }
         assertTrue("Easy walker at 53% max HR should get zone_low", "zone_low" in kinds)
         assertTrue("Walker at 88% max HR on flat ground should get zone_high", "zone_high" in kinds)
+    }
+
+    @Test
+    fun ownZones_moveWhatTheCoachCallsHard() {
+        fun run(hr: Int): List<Coach.Moment> {
+            var nowMs = 10_000L
+            val coach = Coach { nowMs }
+            coach.config = Coach.Config(talk = Coach.TALK_NORMAL, voice = Coach.VOICE_DATA, milestones = false)
+            coach.observe(baseSnap(session = Session.WELCOME))
+            return (0..500).mapNotNull { sec ->
+                nowMs += 1_000L
+                // 150 is 88% of this maximum, but the middle of their own zone 3.
+                coach.observe(baseSnap(
+                    speed = 4.5, distance = sec * 1.25, elapsed = sec.toDouble(), pulse = hr,
+                    hrMax = 170, hrZones = listOf(110, 126, 142, 158, 174),
+                ))
+            }
+        }
+        assertFalse("zone 3 is not overexertion", run(150).any { it.kind == "zone_high" })
+        val high = run(170).first { it.kind == "zone_high" }
+        assertTrue("says the zone, not a share of an estimate: ${high.line}",
+            "zone 4" in high.line && "% max" !in high.line)
     }
 
     @Test

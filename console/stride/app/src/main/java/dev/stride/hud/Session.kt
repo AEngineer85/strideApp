@@ -121,12 +121,15 @@ data class Snapshot(
      * coach falls back to comparing against the session's own average.
      */
     val hrMax: Int = 0,
+    /** Where each of the walker's five heart-rate zones starts, in bpm, or
+     *  empty when they have none. See [HrZones]. */
+    val hrZones: List<Int> = emptyList(),
     /**
      * Seconds spent in each heart-rate zone, indexed 1-5; index 0 is everything
      * below zone 1 and is counted but rarely interesting.
      *
-     * Empty when [hrMax] is 0 — without a maximum there are no zones, and a
-     * console that invented some would be dressing a guess as physiology. The
+     * Empty when [hrZones] is — somebody who has given neither an age nor their
+     * own limits has no zones, and a console that invented some would be dressing a guess as physiology. The
      * summary falls back to average and peak, which need nobody's age.
      */
     val zoneSecs: List<Int> = emptyList(),
@@ -285,6 +288,7 @@ data class Snapshot(
         append("\"avgPulse\":$avgPulse,")
         append("\"maxPulse\":$maxPulse,")
         append("\"hrMax\":$hrMax,")
+        append("\"hrZones\":${hrZones.joinToString(",", "[", "]")},")
         append("\"zoneSecs\":${zoneSecs.joinToString(",", "[", "]")},")
         append("\"achievements\":${
             achievements.joinToString(",", "[", "]") { "\"${esc(it)}\"" }

@@ -269,7 +269,13 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .tele .v{position:absolute;left:26px;top:40px;font-size:34px;font-weight:500}
 .tele .v .u{font-size:16px;color:var(--dim)}
 .tele .hr .k{color:var(--ghost)}
-.tele .hr .v{color:var(--ghost)}
+.tele .hr .v{color:var(--ghost);white-space:nowrap}
+/* Ghosted only while there is nothing to read. */
+.tele .hr.live .k{color:var(--dim)}
+.tele .hr.live .v{color:inherit}
+#teleZone{font-size:16px;margin-left:10px;vertical-align:middle;position:relative;top:-3px}
+#hrZone{font-size:15px}
+.sum .ztag{font-size:15px;margin-left:10px;vertical-align:middle;position:relative;top:-2px}
 
 /* ---- coach ---------------------------------------------------------------- */
 /* Its own band, below the telemetry strip. Covers nothing at any time. */
@@ -461,6 +467,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 <div class="ch hr" id="hrChip">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.2-8-10.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 3.6C20 15.8 12 21 12 21z"/></svg>
   <span class="bpm mono" id="hrBpm">&mdash;&mdash;</span><span class="u">BPM</span>
+  <span id="hrZone" style="display:none"></span>
 </div>
 <div class="ch who" id="who">&mdash;</div>
 
@@ -609,7 +616,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="cell"><div class="k">DISTANCE</div><div class="v mono"><span id="dist">0.00</span><span class="u" data-u="distU"> KM</span></div></div>
     <div class="cell"><div class="k">CALORIES</div><div class="v mono" id="cals">0</div></div>
     <div class="cell"><div class="k">CLIMBED</div><div class="v mono"><span id="climb">0</span><span class="u"> M</span></div></div>
-    <div class="cell hr"><div class="k">HEART RATE</div><div class="v mono" id="pulse">&mdash;&mdash;</div></div>
+    <div class="cell hr" id="hrCell"><div class="k">HEART RATE</div><div class="v mono"><span id="pulse">&mdash;&mdash;</span><span id="teleZone" style="display:none"></span></div></div>
   </div>
 
   <div class="coach" id="coach">
@@ -656,8 +663,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 
   <div class="heart" id="sumHeart">
     <div class="kk">HEART</div>
-    <div class="big mono"><span id="sumHrAvg">——</span><span class="u"> BPM AVG</span></div>
-    <div class="peak mono"><span id="sumHrMax">——</span><span class="u"> PEAK</span></div>
+    <div class="big mono"><span id="sumHrAvg">——</span><span class="u"> BPM AVG</span><span class="ztag" id="sumAvgZone"></span></div>
+    <div class="peak mono"><span id="sumHrMax">——</span><span class="u"> PEAK</span><span class="ztag" id="sumPeakZone"></span></div>
     <div class="zones" id="sumZones"></div>
     <div class="none" id="sumZonesNone"></div>
   </div>
@@ -1000,6 +1007,9 @@ window.render = function(raw){
   $('safety').classList.toggle('on', s.safetyKey === 'out');
   $('who').textContent = (s.profile || '').toUpperCase();
   renderHeart(s.session.pulse);
+  STRIDE.zoneTag($('hrZone'), s.session.pulse, s.session.hrZones);
+  STRIDE.zoneTag($('teleZone'), s.session.pulse, s.session.hrZones);
+  $('hrCell').classList.toggle('live', s.session.pulse > 0);
 
   if (screen === 'welcome'){
     showScreen('scSetup');
@@ -1197,8 +1207,8 @@ function renderSummary(s){
 /**
  * Average, peak and time-in-zone for the walk just finished.
  *
- * Three states, and all three happen: a strap that read (zones, if an age is
- * set), a strap that read with no age on file (average and peak, which need
+ * Three states, and all three happen: a strap that read (zones, if they are
+ * set), a strap that read with no zones on file (average and peak, which need
  * nobody's), and no strap at all. The last is the common case for a guest and
  * must not look like a fault.
  */
@@ -1206,6 +1216,8 @@ function renderHeartPanel(s){
   const avg = s.session.avgPulse, peak = s.session.maxPulse;
   $('sumHrAvg').textContent = avg > 0 ? avg : '——';
   $('sumHrMax').textContent = peak > 0 ? peak : '——';
+  STRIDE.zoneTag($('sumAvgZone'), avg, s.session.hrZones, true);
+  STRIDE.zoneTag($('sumPeakZone'), peak, s.session.hrZones, true);
 
   const rows = STRIDE.zoneRows(s.session.zones);
   const zonesEl = $('sumZones'), noneEl = $('sumZonesNone');
@@ -1231,9 +1243,9 @@ function renderHeartPanel(s){
       zonesEl.appendChild(row);
     });
   } else if (avg > 0){
-    /* Read, but no age on file, so there is no maximum to divide by. Say what
+    /* Read, but this person has no zones. Say what
        is missing and where it lives — a blank panel reads as broken. */
-    noneEl.textContent = 'Add your age in Settings to see time in each zone.';
+    noneEl.textContent = STRIDE.NO_ZONES;
   } else {
     noneEl.textContent = 'No heart rate recorded for this workout.';
   }
