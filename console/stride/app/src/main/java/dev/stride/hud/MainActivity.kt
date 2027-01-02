@@ -309,23 +309,6 @@ class MainActivity : Activity() {
          */
         const val STOPPED_KPH = 0.3
 
-        /**
-         * Metres the odometer must advance before an idle belt counts as moving.
-         *
-         * Distance is whole metres, so one of them can appear at the boundary of
-         * a walk that has just ended. Two cannot arrive on a belt that is
-         * standing still — nothing fabricates metres.
-         */
-        const val IDLE_ODO_METRES = 2.0
-
-        /**
-         * No odometer movement at all for this long, and the idle belt really is
-         * stopped. Only ever consulted when *nothing* has moved: a belt crawling
-         * too slowly to have covered [IDLE_ODO_METRES] yet keeps its anchor, so
-         * a slow runaway is still caught, however long it takes to prove.
-         */
-        const val IDLE_STILL_MS = 4000L
-
         /** Close enough to level to stop asking. The deck reports whole percent. */
         const val LEVEL_GRADE = 0.5
 
@@ -690,13 +673,10 @@ class MainActivity : Activity() {
 
     /**
      * How fast the belt is turning while no workout is running, from the
-     * odometer. See [idleBeltSpeed] — this is what [enforceStopped] actually
-     * runs on, because [lastActualKph] is zero on this board at every speed.
+     * odometer. This is what [enforceStopped] actually runs on, because
+     * [lastActualKph] is zero on this board at every speed.
      */
-    @Volatile private var idleBeltKph = 0.0
-    /** Odometer anchor for [idleBeltSpeed]; negative means "not anchored yet". */
-    private var idleOdoMetres = -1.0
-    private var idleOdoAt = 0L
+    private val idleBelt = IdleBelt()
 
     /** How many times we have had to re-command a stop. Reset when it takes. */
     @Volatile private var stopNags = 0
@@ -2382,11 +2362,11 @@ class MainActivity : Activity() {
      * The best evidence available that the belt is turning, km/h.
      *
      * Whichever source can see it: the board's own ActualKph if it ever starts
-     * answering, and otherwise the odometer — see [idleBeltSpeed]. Taking the
+     * answering, and otherwise the odometer — see [IdleBelt]. Taking the
      * larger means a broken field reading zero can no longer outvote a moving
      * belt, which is exactly how the net came to be dead.
      */
-    private fun beltStillKph(): Double = maxOf(lastActualKph, idleBeltKph, boardDrivenKph())
+    private fun beltStillKph(): Double = maxOf(lastActualKph, idleBelt.kph, boardDrivenKph())
 
     /**
      * The board's own word that it is driving the belt: a running mode with a
@@ -3906,7 +3886,8 @@ class MainActivity : Activity() {
         // Must come before the "confirmed stopped" check below, which is about
         // the belt rather than about ActualKph and has to see this frame's
         // verdict, not the previous one's.
-        idleBeltSpeed(rawDistance)
+        if (Session.isMoving(session)) idleBelt.reset()
+        else idleBelt.update(rawDistance, SystemClock.elapsedRealtime())
         // Both sources, because "stopped" has to be true of the belt and not
         // merely of the field that never populates. ActualKph reading zero was
         // enough to declare the belt stopped after a single nag, which retired
@@ -3952,11 +3933,11 @@ class MainActivity : Activity() {
             actual > 0.0 -> actual          // if the board ever starts answering
             // Not "zero because no workout is running". This field answers
             // "what is the belt doing", and a belt turning in manual mode is
-            // turning whether or not STRIDE calls it a session. idleBeltSpeed
+            // turning whether or not STRIDE calls it a session. IdleBelt
             // is derived from the odometer for exactly this case, and it is
             // what an FTMS client is asking for when it asks a treadmill how
             // fast it is going.
-            !Session.isMoving(session) -> idleBeltKph
+            !Session.isMoving(session) -> idleBelt.kph
             derived != null -> derived      // model, corrected by the odometer
             else -> targetKph
         }
@@ -4226,59 +4207,6 @@ class MainActivity : Activity() {
         trimKph = trimKph.coerceIn(-TRIM_MAX_KPH, TRIM_MAX_KPH)
 
         return (modelKph + trimKph).coerceIn(0.0, maxKph)
-    }
-
-    /**
-     * How fast the belt is turning while no workout is running.
-     *
-     * [enforceStopped] is the net that catches a belt running with nobody
-     * driving it, and it was fed [lastActualKph] — which this board reports as
-     * 0.00 at every speed, as [probeSpeed] and [beltSpeed] both say at length.
-     * A net whose input is always zero can never fire, so on this hardware the
-     * one failure the net exists for was completely unguarded. On the morning of
-     * 2026-08-28 the belt was found running on the welcome screen, and there is
-     * not one "belt still moving" line in the log for the twenty-three hours
-     * before it: the check ran every poll and returned at the first `if` every
-     * time.
-     *
-     * Distance is the signal that works. It is whole metres and monotonic, it is
-     * already polled every [POLL_MS], and it only advances when the belt turns —
-     * so it says nothing about how fast, but it is decisive about *whether*,
-     * which is the entire question the net asks.
-     *
-     * [beltSpeed] cannot serve here: it returns null unless a walk is in
-     * progress, which is precisely when this is not needed.
-     */
-    private fun idleBeltSpeed(rawDistance: Double) {
-        if (Session.isMoving(session)) {
-            idleOdoMetres = -1.0
-            idleBeltKph = 0.0
-            return
-        }
-        val now = SystemClock.elapsedRealtime()
-        // First idle frame, or an odometer that has gone backwards because the
-        // board reseeded it: anchor here and claim nothing.
-        if (idleOdoMetres < 0.0 || rawDistance < idleOdoMetres) {
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-            idleBeltKph = 0.0
-            return
-        }
-        val moved = rawDistance - idleOdoMetres
-        val dt = now - idleOdoAt
-        if (moved >= IDLE_ODO_METRES) {
-            idleBeltKph = if (dt > 0L) moved / (dt / 1000.0) * 3.6 else 0.0
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-        } else if (moved <= 0.0 && dt > IDLE_STILL_MS) {
-            // Nothing has moved at all for long enough to call it still. Only
-            // then is the anchor thrown away — a belt that has crawled one metre
-            // keeps it, so slow movement still accumulates to a verdict instead
-            // of being reset out of existence on every timeout.
-            idleBeltKph = 0.0
-            idleOdoMetres = rawDistance
-            idleOdoAt = now
-        }
     }
 
     /**
