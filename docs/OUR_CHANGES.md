@@ -246,6 +246,8 @@ Added in [#14](https://github.com/AEngineer85/strideApp/pull/14). How to use it 
 - If the last phase is fast, the normal cool-down follows it. If it's slow, the belt stops.
 - A phase can last up to an hour, and a workout up to three.
 - The coach doesn't comment on your pace or on taking it easy during these, because the workout sets the speed.
+- This is separate from [Intervals](#interval-workout), where you press a button for each change. They don't run together: starting any workout clears the last one.
+- The button's label shrinks to fit in Vista and Clay, where it ran into the button's edges.
 
 **Can it move the belt or the deck?** **Yes, both, without a button press.** The speed changes by about 1 km/h every second, and the deck at the rate in your settings. PAUSE, STOP, COOL DOWN and the safety key work throughout.
 

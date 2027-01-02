@@ -200,8 +200,16 @@
         'display:' + getComputedStyle(back).display + ';position:absolute;bottom:auto;right:auto;margin:0;' +
         'min-width:0;max-width:none;padding-left:0;padding-right:0;text-align:center;white-space:nowrap;letter-spacing:.06em;' +
         'top:' + getComputedStyle(back).top + ';left:' + (right - 240 - shown * 256) + 'px;width:240px;height:' + back.offsetHeight + 'px';
-      if (show) shown++;
+      if (show) { shown++; fit(o.el, 188); }
     });
+  }
+
+  /* A long label in a big typeface runs into the button's edges. */
+  function fit(el, room) {
+    var r = doc.createRange(), box = el.querySelector('.lab') || el;
+    r.selectNodeContents(box);
+    var w = r.getBoundingClientRect().width;
+    if (w > room) box.style.fontSize = Math.floor(parseFloat(getComputedStyle(box).fontSize) * room / w) + 'px';
   }
 
   /** A button in the top right corner of one of the interface's own screens. */
