@@ -14,4 +14,5 @@
 
 - [ ] `./gradlew testDebugUnitTest` passes, if I changed the app
 - [ ] I checked all seven interfaces, if I changed one of them or a file they share
+- [ ] `docs/OUR_CHANGES.md` describes this, and `docs/USING.md` if it changes how you use STRIDE
 - [ ] There are no passwords, addresses or personal details in the code, logs or screenshots

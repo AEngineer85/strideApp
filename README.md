@@ -1,5 +1,7 @@
 # STRIDE v1.0
 
+> This is a fork of [keranm/strideApp](https://github.com/keranm/strideApp). **[See what's different in this version](docs/OUR_CHANGES.md).**
+
 **Use your NordicTrack or ProForm treadmill without the bundled iFit subscription.**
 
 STRIDE replaces the software on the treadmill's screen allowing you to get on, press start and work out: no login, no subscription, no internet connection.
