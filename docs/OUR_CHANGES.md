@@ -1,0 +1,43 @@
+# What's different in this version
+
+This is a fork of [keranm/strideApp](https://github.com/keranm/strideApp), starting from its 1.0.3 release. This page lists what we've added or changed since, and what each thing does. Everything else works as described in [USING.md](USING.md).
+
+Each feature gets a section here in the same pull request that adds it. Say what it does, what it saves, whether it can move the belt or the deck, and what it was tested on.
+
+## Climb and descent in workouts
+
+Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
+
+**What it does.** Every recorded workout now keeps its total climb and its total descent, worked out from the distance covered and the incline the treadmill reports. Before, uphill and downhill were added together, so a hill up and back down was saved as about zero.
+
+**Where you see it.** The Original interface's summary has a Climbed figure, in feet if the display is set to miles and metres if not. The other six interfaces already showed climb, in metres, and haven't changed.
+
+**What it saves.**
+
+| | |
+|---|---|
+| `climbM` | Total climb in metres, uphill only. |
+| `descentM` | Total descent in metres, as a positive number. |
+| `elevationM` | Height in metres relative to the start, in the second-by-second recording. That recording is kept only when the phone link is on. |
+
+**Good to know.** Workouts recorded before this keep their old figure, with uphill and downhill added together. Guest workouts still aren't recorded.
+
+**Can it move the belt or the deck?** No.
+
+**Tested on.** Unit tests, and the summary screen in a desktop browser. Not yet on a treadmill.
+
+## 3D treadmill view for the simulator
+
+Added in [#1](https://github.com/AEngineer85/strideApp/pull/1). How to use it: [tools/treadmill-view](../tools/treadmill-view/README.md).
+
+**What it does.** Draws a 3D treadmill in a browser window on your computer, doing what STRIDE's simulator is doing: the belt runs at the simulated speed, the deck tilts to the simulated incline, and the safety key disappears when it's pulled. It needs the simulator build, or can play a demo with made-up numbers.
+
+**Where you see it.** On the computer only. It isn't part of the app that goes on the treadmill.
+
+**What it saves.** Nothing.
+
+**Good to know.** The belt's size and speed and the deck's angle are to scale. The rest of the machine, including the console's screen size, is drawn by eye. Blank numbers mean the simulator can't be heard, not that the belt has stopped.
+
+**Can it move the belt or the deck?** No. It only reads the simulator's state, and refuses anything not marked as simulated.
+
+**Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. It has been opened beside the real simulator on a Mac, but nobody has confirmed yet that it follows a workout there.
