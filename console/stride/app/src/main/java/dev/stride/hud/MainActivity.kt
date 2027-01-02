@@ -1105,7 +1105,7 @@ class MainActivity : Activity() {
             targetKph = 0.0
             rampTo = cfg.warmupKph()
             rampReason = "warmup"
-            pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
+            pending.replaceBelt(mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble()))
             Log.i(TAG, "workout chosen — warming up to ${cfg.warmupKph()} km/h")
             repaint()
         }
@@ -1173,13 +1173,14 @@ class MainActivity : Activity() {
             targetGrade = 0.0
             rampTo = 0.0
             phaseEndsAt = 0L
-            pendingWrite = mapOf(
-                FitPro.Field.GRADE to 0.0,
-                FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
-            )
             hiit = HiitRun(steps)
             activeSince = SystemClock.elapsedRealtime()
             session = Session.ACTIVE
+            // After the session: a start queued before it is thrown away as stale.
+            pending.replaceBelt(mapOf(
+                FitPro.Field.GRADE to 0.0,
+                FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
+            ))
             Log.i(TAG, "timed workout: ${w.name}, ${steps.size} phases, ${w.totalSec / 60} min, " +
                     "limited to $minKph..$maxKph km/h, $minGrade..$maxGrade%")
             pushPlan()
@@ -1238,10 +1239,10 @@ class MainActivity : Activity() {
             targetGrade = 0.0
             rampTo = cfg.warmupKph()
             rampReason = "warmup"
-            pendingWrite = mapOf(
+            pending.replaceBelt(mapOf(
                 FitPro.Field.GRADE to 0.0,
                 FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
-            )
+            ))
             Log.i(TAG, "guided walk: ${template.name}, " +
                     (if (planLoops) "open (${cfg.openLapMin()} min circuit)" else "$minutes min") +
                     ", ${planSteps.size} segments, grade clamped to $minGrade..$maxGrade")
@@ -1337,10 +1338,10 @@ class MainActivity : Activity() {
             targetGrade = 0.0
             rampTo = cfg.warmupKph()
             rampReason = "warmup"
-            pendingWrite = mapOf(
+            pending.replaceBelt(mapOf(
                 FitPro.Field.GRADE to 0.0,
                 FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
-            )
+            ))
             Log.i(TAG, "route: ${r.name}, ${"%.2f".format(r.distanceM / 1000)} km, " +
                     "${"%.0f".format(r.climbM)} m climb, ${r.segments.size} segments" +
                     if (loop) " (looped)" else "")
@@ -1456,8 +1457,8 @@ class MainActivity : Activity() {
             }
             rampTo = if (pausedKph > 0.0) pausedKph else cfg.warmupKph()
             rampReason = "resuming"
-            pendingWrite = if (stillRunning) null
-                else mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
+            pending.replaceBelt(if (stillRunning) null
+                else mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble()))
             // No pace to come back to means the safety key was pulled. That
             // resumes at the warm-up speed, and keeps it until the next phase.
             if (pausedKph > 0.0) hiit?.resumed() else hiit?.byHand()
@@ -1538,13 +1539,13 @@ class MainActivity : Activity() {
             // or its effect on a moving belt is unproven (FitPro 2). PAUSE stops a
             // moving belt cleanly, and IDLE follows once it has stopped — see idleStep.
             if (wasMoving) orderStop()
-            pendingWrite = buildMap {
+            pending.replaceBelt(buildMap {
                 if (!wasMoving) put(FitPro.Field.WORKOUT_MODE, FitPro.Mode.IDLE.toDouble())
                 // Only when we are the ones levelling the deck. An incline set
                 // by hand on the summary screen is a choice about the next
                 // walk, and DONE is not the moment to throw it away.
                 if (parked) put(FitPro.Field.GRADE, 0.0)
-            }.ifEmpty { null }
+            }.ifEmpty { null })
             idleWhenStopped = wasMoving
             repaint()
         }
@@ -1569,7 +1570,7 @@ class MainActivity : Activity() {
                 if (next == 0.0 && hiit?.done == false) { pause(); return }
                 targetKph = next.coerceIn(0.0, maxKph)
                 cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+                pending.press(mapOf(FitPro.Field.KPH to targetKph))
             }
         }
 
@@ -1592,7 +1593,7 @@ class MainActivity : Activity() {
                 rampTo = 0.0; rampReason = ""   // as with any manual change
                 targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
                 cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+                pending.press(mapOf(FitPro.Field.KPH to targetKph))
             }
             Log.i(TAG, "pace: took the suggestion, ${"%.1f".format(targetKph)} km/h")
         }
@@ -1616,18 +1617,18 @@ class MainActivity : Activity() {
                 Log.i(TAG, "levelling abandoned — incline set by hand")
             }
             targetGrade = (targetGrade + delta).coerceIn(minGrade, maxGrade)
-            pendingWrite = mapOf(FitPro.Field.GRADE to targetGrade)
+            pending.press(mapOf(FitPro.Field.GRADE to targetGrade))
         }
 
         /** Off → Low → Medium → High → Auto → Off */
         @JavascriptInterface fun fan() {
             fanState = (fanState + 1) % 5
-            pendingWrite = mapOf(FitPro.Field.FAN_STATE to fanState.toDouble())
+            pending.press(mapOf(FitPro.Field.FAN_STATE to fanState.toDouble()))
         }
 
         @JavascriptInterface fun setFan(level: Int) {
             fanState = level.coerceIn(0, 4)
-            pendingWrite = mapOf(FitPro.Field.FAN_STATE to fanState.toDouble())
+            pending.press(mapOf(FitPro.Field.FAN_STATE to fanState.toDouble()))
         }
 
         @JavascriptInterface fun setWalker(name: String) {
@@ -3162,7 +3163,7 @@ class MainActivity : Activity() {
             (targetGrade - cfg.inclineStep()).coerceAtLeast(goal)
         }
         targetGrade = next.coerceIn(minGrade, maxGrade)
-        pendingWrite = mapOf(FitPro.Field.GRADE to targetGrade)
+        pending.press(mapOf(FitPro.Field.GRADE to targetGrade))
         Log.i(TAG, "incline -> ${"%.1f".format(targetGrade)}% (goal ${"%.1f".format(goal)}%)")
     }
 
@@ -3238,7 +3239,7 @@ class MainActivity : Activity() {
         if (next > targetKph - 0.05) return null      // it never adds speed
         targetKph = next
         c.sent(next)
-        return mapOf(FitPro.Field.KPH to next)
+        return mapOf(FitPro.Field.KPH to next).also { ownStep = it }
     }
 
     /** PAUSE or STOP, as gently as Settings asks. False: nothing to ease. */
@@ -3897,7 +3898,7 @@ class MainActivity : Activity() {
             //  - Clear IDLE_MODE_LOCKOUT=0 before belt-starting writes.
             // A start or a speed left over from before a stop goes nowhere.
             // Read before the session: BEGIN sets the session first, then queues.
-            pendingWrite?.let { w ->
+            pending.take(startFrame)?.let { w ->
                 val safe = StopOrder.withoutBelt(w)
                 if (safe != w && !Session.isMoving(session)) {
                     startFrame = null
@@ -3906,7 +3907,7 @@ class MainActivity : Activity() {
             }
             if (fp2 == null) {
                 val bm = lastBoardMode
-                val pw = pendingWrite
+                val pw = pending.command
                 if (pw != null && pw !== startFrame && bm != null) {
                     var w: Map<FitPro.Field, Double> = pw
                     val want = w[FitPro.Field.WORKOUT_MODE]?.toInt()
@@ -3919,13 +3920,13 @@ class MainActivity : Activity() {
                     }
                     if (w != pw) pending.settle(pw, w.ifEmpty { null })
                 }
-                if (pendingWrite == null && idleAfterResults && bm == FitPro.Mode.RESULTS) {
-                    pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.IDLE.toDouble())
+                if (pending.command == null && idleAfterResults && bm == FitPro.Mode.RESULTS) {
+                    pending.settle(null, mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.IDLE.toDouble()))
                     idleAfterResults = false
                     Log.i(TAG, "stop: board in Results — sending Idle")
                 }
                 if (writeTries == 0) {
-                    pendingWrite?.get(FitPro.Field.WORKOUT_MODE)?.toInt()?.let { m ->
+                    pending.command?.get(FitPro.Field.WORKOUT_MODE)?.toInt()?.let { m ->
                         if (m == FitPro.Mode.RUNNING || m == FitPro.Mode.WARM_UP || m == FitPro.Mode.RESUME) {
                             val lr = conn.exchange(
                                 FitPro.readWrite(deviceId, emptyList(),
@@ -3938,21 +3939,16 @@ class MainActivity : Activity() {
                 }
             }
 
-            val asked = pendingWrite
-            var queued = asked
-            var rest: Map<FitPro.Field, Double>? = null
-            if (queued != null && queued.size > 1 && queued !== startFrame &&
-                queued.containsKey(FitPro.Field.WORKOUT_MODE)) {
-                rest = queued.filterKeys { it != FitPro.Field.WORKOUT_MODE }
-                queued = mapOf(FitPro.Field.WORKOUT_MODE to
-                               queued.getValue(FitPro.Field.WORKOUT_MODE))
-            }
+            // One setting to a frame, and what is left of it on the next poll.
+            val asked = pending.command
+            val (queued, rest) = if (asked == null || asked === startFrame) Pair(asked, null)
+                                 else Pending.split(asked)
 
             val writes = nextStop()
                 ?: enforceStopped(beltStillKph())
                 ?: enforceLevel(lastActualGrade)
                 ?: enforceFanOff()
-                ?: queued ?: decelStep() ?: rampStep() ?: coolStep() ?: idleStep()
+                ?: decelStep() ?: queued ?: rampStep() ?: coolStep() ?: idleStep()
 
             if (writes != null) lastWriteMs = SystemClock.elapsedRealtime()
             if (StopOrder.starts(writes)) startSentAt = SystemClock.elapsedRealtime()
@@ -3985,6 +3981,7 @@ class MainActivity : Activity() {
                                 unlockAttempts = 0
                             }
                         }
+                        sendAgain(writes)
                         Thread.sleep(POLL_MS)
                         continue
                     }
@@ -3994,6 +3991,7 @@ class MainActivity : Activity() {
                 }
             }
 
+            if (outcome !is FitPro2Board.Result.Values) sendAgain(writes)
             if (outcome is FitPro2Board.Result.Silent) {
                 // Same rule as the reject path below: a board that has stopped
                 // answering is a reason to say so, not a reason to stop
@@ -4044,26 +4042,28 @@ class MainActivity : Activity() {
                         // Boards like X22i and ProForm MP10-ARGON refuse Pause -> Idle
                         // directly and require Pause -> Results -> Idle.
                         Log.i(TAG, "stop: board refused Idle from Pause — detouring via Results")
-                        pending.settle(asked, mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble()))
+                        pending.settle(asked, rest.orEmpty() + mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESULTS.toDouble()))
                         idleAfterResults = true
                         writeTries = 0
                     } else if (fp2 == null && why == "status:failed" && wantMode == FitPro.Mode.RUNNING && bm == FitPro.Mode.PAUSE && writeTries == 1) {
                         // Some FitPro 1 boards (ProForm MP10-ARGON) expect Resume(13) from Pause.
                         Log.i(TAG, "resume: board refused Running from Pause — trying Resume(13)")
-                        pending.settle(asked, mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESUME.toDouble()))
+                        pending.settle(asked, rest.orEmpty() + mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RESUME.toDouble()))
                         writeTries = 0
                     } else if (fp2 == null && why == "status:failed" && wantMode == FitPro.Mode.RUNNING && bm == FitPro.Mode.IDLE &&
-                               startFrame == null && writeTries == 2 && pendingWrite === asked) {
+                               startFrame == null && writeTries == 2 && asked != null && pending.command === asked) {
                         // Some boards (ProForm MP10-ARGON) refuse Running straight from Idle
                         // and require iFit's atomic {KPH, GRADE, WARM_UP} start frame first.
                         val kph = IFIT_START_KPH.coerceIn(minKph, maxKph)
-                        targetKph = kph
-                        startFrame = mapOf(
+                        // Unless somebody has already pressed a speed, which goes after it.
+                        targetKph = pending.next?.get(FitPro.Field.KPH) ?: kph
+                        val frame = mapOf(
                             FitPro.Field.KPH to kph,
                             FitPro.Field.GRADE to 0.0,
                             FitPro.Field.WORKOUT_MODE to FitPro.Mode.WARM_UP.toDouble(),
                         )
-                        pendingWrite = startFrame
+                        startFrame = frame
+                        pending.settleWhole(asked, frame, rest)
                         writeTries = 0
                         Log.i(TAG, "start: board refused Running from Idle — trying atomic WarmUp at ${"%.2f".format(kph)} km/h")
                     } else if (writeTries > WRITE_TRIES) {
@@ -4190,7 +4190,8 @@ class MainActivity : Activity() {
         if (Session.isMoving(session)) { idleWhenStopped = false; return null }
         if (beltStillKph() >= STOPPED_KPH) return null
         idleWhenStopped = false
-        pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.IDLE.toDouble())
+        // Behind anything else, so it can't replace a start that has just been asked for.
+        pending.settle(null, mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.IDLE.toDouble()))
         Log.i(TAG, "home: belt stopped — board back to idle")
         return null
     }
@@ -4234,7 +4235,25 @@ class MainActivity : Activity() {
             rampReason = ""
             Log.i(TAG, "ramp complete at ${"%.1f".format(targetKph)} km/h")
         }
-        return mapOf(FitPro.Field.KPH to targetKph)
+        return mapOf(FitPro.Field.KPH to targetKph).also { ownStep = it }
+    }
+
+    /** The last speed a ramp or a cool-down sent. Poll thread only. */
+    private var ownStep: Map<FitPro.Field, Double>? = null
+
+    /**
+     * [lost] did not reach the board. If it was the last step of a ramp or a
+     * cool-down's, nothing else would send it, and the belt would stay short of
+     * the speed on the screen. Mid-ramp, the next step makes up for it.
+     */
+    private fun sendAgain(lost: Map<FitPro.Field, Double>?) {
+        if (lost == null || lost !== ownStep) return
+        synchronized(rampLock) {
+            if (rampTo <= 0.0 && Session.isMoving(session) && !stopping && !dmk &&
+                targetKph == lost[FitPro.Field.KPH] && pendingWrite?.containsKey(FitPro.Field.KPH) != true) {
+                pending.press(lost)
+            }
+        }
     }
 
     /** Fold one board reading into the session and return what to display. */
