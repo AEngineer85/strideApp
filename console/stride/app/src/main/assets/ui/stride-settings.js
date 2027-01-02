@@ -191,7 +191,32 @@
     '  background:rgba(255,157,60,.09);border-left:3px solid #ff9d3c;',
     '  font-size:14px;color:#7f92c4;line-height:1.55}',
     '.sx-ro{font-size:19px;font-weight:300;color:#7f92c4}',
-    '.sx-ro b{color:#eaf0ff;font-weight:300}'
+    '.sx-ro b{color:#eaf0ff;font-weight:300}',
+
+    '.sx-zhead{display:flex;align-items:center}',
+    '.sx-zhead .sx-pill{margin-right:22px;letter-spacing:normal;font-size:17px}',
+    '.sx-zmode{display:flex;align-items:center;justify-content:space-between;height:60px;margin-top:20px}',
+    '.sx-zbar{position:relative;height:86px;margin-top:16px}',
+    '.sx-zbar .sx-zt{position:absolute;left:0;right:0;top:30px;height:26px;border-radius:13px;',
+    '  overflow:hidden;background:#24345f}',
+    '.sx-zbar .sx-zt div{position:absolute;top:0;height:26px;line-height:26px;overflow:hidden;',
+    '  text-align:center;font-size:15px;font-weight:700;color:#10161a}',
+    '.sx-zbar .sx-zn{position:absolute;top:62px;width:60px;margin-left:-30px;text-align:center;',
+    '  font-size:15px;line-height:20px;color:#a9b8e0}',
+    '.sx-zbar .sx-znow{position:absolute;top:0;width:160px;height:62px;margin-left:-80px;',
+    '  text-align:center;font-size:16px;line-height:20px;display:none}',
+    '.sx-zbar .sx-znow i{position:absolute;left:78px;top:24px;width:4px;height:38px;border-radius:2px;',
+    '  background:#fff;box-shadow:0 0 0 2px #071130}',
+    '.sx-zrow{display:flex;align-items:center;height:74px;padding:0 12px;',
+    '  border-bottom:1px solid rgba(30,48,104,.6)}',
+    '.sx-zrow.sx-on{background:rgba(57,224,255,.09)}',
+    '.sx-zchip{width:50px;height:32px;line-height:32px;border-radius:16px;text-align:center;',
+    '  font-size:18px;font-weight:700;color:#10161a}',
+    '.sx-zname{width:150px;margin-left:20px;font-size:21px;font-weight:300}',
+    '.sx-zrange{flex:1;font-size:21px;font-weight:300;color:#c4d0f0}',
+    '.sx-zat{margin-right:14px;font-size:16px;color:#a9b8e0}',
+    '.sx-znote{margin-top:14px;font-size:16px;line-height:1.45;color:#a9b8e0}',
+    '.sx-zmini{display:flex;width:420px;height:12px;margin-top:12px;border-radius:6px;overflow:hidden}'
   ].join('');
 
   /* ---- tiny DOM helpers -------------------------------------------------- */
@@ -321,7 +346,7 @@
      give a treadmill your age has to stay a supported answer. The first tap
      up lands mid-range rather than at 13, so nobody has to press + forty
      times to reach themselves. */
-  function ageStepper(p) {
+  function ageStepper(p, onChange) {
     var s = el('div', 'sx-step');
     var v = el('div', 'sx-v');
     var value = p.age || 0;
@@ -337,12 +362,210 @@
       draw();
       try { S = JSON.parse(bridge().setPersonAge(p.name, value)); } catch (e) {}
       p.age = value;
+      if (onChange) onChange();
     };
     s.appendChild(press(el('button', '', '&minus;'), function () { bump(-1); }));
     s.appendChild(v);
     s.appendChild(press(el('button', '', '+'), function () { bump(1); }));
     draw();
     return s;
+  }
+
+  /* ---- heart-rate zones --------------------------------------------------
+     Five zones held as the bpm each one starts at, the same as HrZones.kt,
+     which checks whatever is sent and is the only place they are stored. The
+     limits here match it so that a button stops rather than being refused. */
+  var Z_LOW = 50, Z_HIGH = 217, Z_GAP = 3, Z_MAX_LOW = 120, Z_MAX_HIGH = 220;
+
+  function zonesFromMax(max) {
+    return [50, 60, 70, 80, 90].map(function (x) { return Math.ceil(max * x / 100); });
+  }
+
+  function ageOk(p) { return p.age >= 13 && p.age <= 100; }
+  function maxOk(p) { return p.hr_max >= Z_MAX_LOW && p.hr_max <= Z_MAX_HIGH; }
+  function ownOk(p) { return !!p.own_zones && p.own_zones.length === 5; }
+
+  /* Where this person's zones start, or null while they have none. */
+  function personZones(p) {
+    if (p.zone_mode === 'own') return ownOk(p) ? p.own_zones : null;
+    if (p.zone_mode === 'max' && maxOk(p)) return zonesFromMax(p.hr_max);
+    return ageOk(p) ? zonesFromMax(220 - p.age) : null;
+  }
+
+  function zoneSummary(p) {
+    var z = personZones(p);
+    if (!z) return 'Not set. Add an age, a maximum heart rate or your own limits.';
+    return (p.zone_mode === 'own' ? 'Your own limits.'
+          : p.zone_mode === 'max' && maxOk(p) ? 'From a maximum of ' + p.hr_max + ' bpm.'
+          : 'Estimated from age.') +
+      z.map(function (v, i) { return ' Z' + (i + 1) + ' from ' + v; }).join(',') + ' bpm.';
+  }
+
+  /* A press that repeats while held. Going from 98 to 130 is thirty-two taps
+     otherwise. [fn] returns false when there is nowhere further to go. */
+  function hold(b, fn) {
+    var wait = null, run = null;
+    var stop = function () { clearTimeout(wait); clearInterval(run); wait = run = null; };
+    press(b, function (ev) {
+      fn();
+      if (!ev || ev.type !== 'touchstart') return;
+      stop();
+      wait = setTimeout(function () {
+        run = setInterval(function () {
+          // The page can be closed under a held finger, and then no touchend comes.
+          if (!b.offsetParent || fn() === false) stop();
+        }, 80);
+      }, 400);
+    });
+    b.addEventListener('touchend', stop);
+    b.addEventListener('touchcancel', stop);
+    return b;
+  }
+
+  /* Draws the editor for [p] into [box]. Every change saves as it is made,
+     except that somebody with nothing on file is first shown starting values,
+     and those are not theirs until they touch one. */
+  function zoneEditor(box, p, onBack) {
+    var ZONES = global.STRIDE.ZONES;
+    var mode = p.zone_mode || 'age';
+    var guess = ageOk(p) ? 220 - p.age : 180;
+    var max = maxOk(p) ? p.hr_max : guess;
+    var own = ownOk(p) ? p.own_zones.slice() : (personZones(p) || zonesFromMax(guess)).slice();
+    // Somebody very old or young can have an estimate outside what may be stored.
+    max = Math.min(Z_MAX_HIGH, Math.max(Z_MAX_LOW, max));
+    for (var k = 0; k < 5; k++) {
+      own[k] = Math.max(k ? own[k - 1] + Z_GAP : Z_LOW, Math.min(Z_HIGH - (4 - k) * Z_GAP, own[k]));
+    }
+    var pending = false, bpm = 0;
+
+    box.innerHTML = '';
+    var top = el('div', 'sx-zhead');
+    top.appendChild(press(el('button', 'sx-pill', '&lsaquo; Back to ' + global.STRIDE.esc(p.name)), onBack));
+    top.appendChild(el('div', 'sx-h', 'Heart rate zones'));
+    box.appendChild(top);
+
+    var modeRow = el('div', 'sx-zmode');
+    var base = el('div', 'sx-ctl');
+    modeRow.appendChild(segment(null,
+      [['age', 'From age'], ['max', 'From max heart rate'], ['own', 'My own limits']], mode, pick));
+    modeRow.appendChild(base);
+    box.appendChild(modeRow);
+
+    var bar = el('div', 'sx-zbar'), track = el('div', 'sx-zt'), now = el('div', 'sx-znow');
+    bar.appendChild(track);
+    var fills = [], marks = [], rows = [];
+    ZONES.slice(1).forEach(function (z) {
+      var f = el('div'); f.style.background = z.colour;
+      track.appendChild(f); fills.push(f);
+      var m = el('div', 'sx-zn'); bar.appendChild(m); marks.push(m);
+    });
+    bar.appendChild(now);
+    box.appendChild(bar);
+
+    ZONES.slice(1).forEach(function (z, i) {
+      var r = el('div', 'sx-zrow');
+      var chip = el('div', 'sx-zchip', 'Z' + (i + 1));
+      chip.style.background = z.colour;
+      r.appendChild(chip);
+      r.appendChild(el('div', 'sx-zname', z.name));
+      var range = el('div', 'sx-zrange'); r.appendChild(range);
+      var ctl = el('div', 'sx-step');
+      ctl.appendChild(el('div', 'sx-zat', 'Starts at'));
+      ctl.appendChild(hold(el('button', '', '&minus;'), function () { return move(i, -1); }));
+      var v = el('div', 'sx-v'); v.style.minWidth = '92px'; ctl.appendChild(v);
+      ctl.appendChild(hold(el('button', '', '+'), function () { return move(i, 1); }));
+      r.appendChild(ctl);
+      box.appendChild(r);
+      rows.push({ row: r, range: range, ctl: ctl, v: v });
+    });
+    var note = el('div', 'sx-znote');
+    box.appendChild(note);
+
+    function store() {
+      pending = false;
+      try { S = JSON.parse(bridge().setPersonZones(p.name, mode, max, own.join(','))); } catch (e) {}
+      (S.people || []).forEach(function (q) {
+        if (q.name !== p.name) return;
+        p.zone_mode = q.zone_mode; p.hr_max = q.hr_max; p.own_zones = q.own_zones;
+      });
+    }
+
+    function pick(m) {
+      mode = m;
+      pending = !(m === 'age' || ageOk(p) || (m === 'max' ? maxOk(p) : ownOk(p)));
+      if (!pending) store();
+      drawBase(); draw();
+    }
+
+    function move(i, d) {
+      var lo = i ? own[i - 1] + Z_GAP : Z_LOW, hi = i < 4 ? own[i + 1] - Z_GAP : Z_HIGH;
+      var next = Math.min(hi, Math.max(lo, own[i] + d));
+      if (next === own[i] && !pending) return false;
+      own[i] = next;
+      store(); draw();
+    }
+
+    function drawBase() {
+      base.innerHTML = '';
+      if (mode === 'age') base.appendChild(ageStepper(p, draw));
+      if (mode !== 'max') return;
+      var s = el('div', 'sx-step'), v = el('div', 'sx-v');
+      var show = function () { v.innerHTML = max + '<small>bpm</small>'; };
+      var bump = function (d) {
+        var next = Math.min(Z_MAX_HIGH, Math.max(Z_MAX_LOW, max + d));
+        if (next === max && !pending) return false;
+        max = next; show(); store(); draw();
+      };
+      s.appendChild(hold(el('button', '', '&minus;'), function () { return bump(-1); }));
+      s.appendChild(v);
+      s.appendChild(hold(el('button', '', '+'), function () { return bump(1); }));
+      base.appendChild(s);
+      show();
+    }
+
+    function at(v) { return Math.min(100, Math.max(0, (v - Z_LOW) / (Z_MAX_HIGH - Z_LOW) * 100)); }
+
+    function draw() {
+      var z = mode === 'own' ? own : mode === 'max' ? zonesFromMax(max)
+            : ageOk(p) ? zonesFromMax(220 - p.age) : null;
+      for (var i = 0; i < 5; i++) {
+        var to = z && (i < 4 ? z[i + 1] : Z_MAX_HIGH);
+        fills[i].style.display = marks[i].style.display = z ? '' : 'none';
+        rows[i].ctl.style.display = mode === 'own' ? '' : 'none';
+        rows[i].range.textContent = !z ? '—'
+          : i < 4 ? z[i] + ' to ' + (to - 1) + ' bpm' : z[i] + ' bpm and up';
+        rows[i].row.classList.toggle('sx-on',
+          !!z && bpm >= z[i] && (i === 4 || bpm < to));
+        if (!z) continue;
+        fills[i].style.left = at(z[i]) + '%';
+        fills[i].style.width = at(to) - at(z[i]) + '%';
+        fills[i].textContent = to - z[i] >= 8 ? 'Z' + (i + 1) : '';
+        marks[i].style.left = at(z[i]) + '%';
+        // Two starts a few beats apart would print over each other.
+        marks[i].textContent = i && z[i] - z[i - 1] < 7 ? '' : z[i];
+        rows[i].v.textContent = z[i];
+      }
+      now.style.display = bpm > 0 ? 'block' : 'none';
+      now.style.left = at(bpm) + '%';
+      now.innerHTML = 'Now ' + bpm + ' bpm<i></i>';
+      note.textContent = pending
+        ? 'These are only starting values. Nothing is saved until you change one.'
+        : mode === 'own'
+        ? 'Each zone ends where the next one starts, so there are never gaps. Hold a button to move faster. Changes save as you make them.'
+        : mode === 'max'
+        ? 'For a maximum heart rate you have measured. Zones start at 50, 60, 70, 80 and 90% of it.'
+        : 'Estimated as 220 minus age, which can be 10 to 12 bpm out for any one person. Use your own limits if you know them.';
+    }
+
+    drawBase(); draw();
+
+    /* The strap's reading, so somebody can see where they are as they set it. */
+    return function () {
+      var st = {};
+      try { st = JSON.parse(bridge().hrStatus()); } catch (e) {}
+      var b = st.connected && st.bpm > 0 ? st.bpm : 0;
+      if (b !== bpm) { bpm = b; draw(); }
+    };
   }
 
   /* What a stored password looks like from here. The console does not send
@@ -637,9 +860,49 @@
       openKeyboard(input);
     }
 
+    /* The zone editor takes the whole pane: five rows and a scale do not fit
+       under a list of people, and nothing else here matters while it is up. */
+    var page = el('div');
+    page.style.display = 'none';
+    pane.appendChild(page);
+
+    function editZones(p) {
+      var others = [].filter.call(pane.children, function (c) { return c !== page; });
+      var top = sc.scrollTop;
+      others.forEach(function (c) { c.style.display = 'none'; });
+      page.style.display = '';
+      pane.sxTick = zoneEditor(page, p, function () {
+        pane.sxTick = null;
+        page.innerHTML = '';
+        page.style.display = 'none';
+        others.forEach(function (c) { c.style.display = ''; });
+        editPerson(p);
+        sc.scrollTop = top;
+      });
+      pane.sxTick();
+    }
+
     /* Editing is a second tap on the card rather than a nested screen: there
        are only three things to change and one of them is "remove". */
     function editPerson(p) {
+      function drawZones() {
+        var z = personZones(p);
+        var r = row('Heart rate zones', zoneSummary(p),
+          press(el('button', 'sx-pill sx-go', 'EDIT ZONES'), function () { editZones(p); }));
+        if (z) {
+          var mini = el('div', 'sx-zmini');
+          z.forEach(function (v, i) {
+            var f = el('i');
+            f.style.flex = (i < 4 ? z[i + 1] - v : Math.max(Z_GAP, Math.min(18, Z_MAX_HIGH - v))) + ' 1 0%';
+            f.style.background = global.STRIDE.ZONES[i + 1].colour;
+            mini.appendChild(f);
+          });
+          r.firstChild.appendChild(mini);
+        }
+        detail.replaceChild(r, zoneRow);
+        zoneRow = r;
+      }
+
       detail.innerHTML = '';
       detail.appendChild(el('div', 'sx-gh', global.STRIDE.esc(p.name)));
       detail.appendChild(row('Home Assistant',
@@ -659,12 +922,12 @@
           p.coached = on; drawPeople();
         })));
       detail.appendChild(row('Age',
-        'Only used for heart-rate zones. With it the coach can tell "taking it ' +
-        'easy" from "working hard"; without it, it can still tell "harder than ' +
-        'earlier in this workout" and says so. Leaving it unset costs the first of ' +
-        'those and nothing else — the estimate behind it is rough anyway, so ' +
-        'the coach talks in words rather than numbers either way.',
-        ageStepper(p)));
+        'Only used to estimate heart rate zones. Leave it unset if you would rather ' +
+        'not say, or set your own zones below.',
+        ageStepper(p, drawZones)));
+      var zoneRow = el('div');
+      detail.appendChild(zoneRow);
+      drawZones();
       detail.appendChild(row('Record to Home Assistant',
         'Their distance, time and calories, published under their own name.',
         toggle(null, p.publish, function (on) {
