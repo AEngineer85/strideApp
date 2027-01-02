@@ -70,6 +70,8 @@ Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
 
 ## Strava, for each person
 
+Added in [#8](https://github.com/AEngineer85/strideApp/pull/8).
+
 **What it does.** Anyone on the treadmill can link their own Strava account. After that, their workouts go to Strava when they finish, with distance, time, calories, heart rate and the climb from the incline.
 
 **Where you see it.** **Settings → Who works out**, then tap a name. The steps are in [USING.md](USING.md#strava).
