@@ -97,10 +97,10 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .row4 .nm{position:absolute;left:0;top:126px;width:100%;text-align:center;
           font-size:44px;font-weight:800}
 
-.row2{position:absolute;left:170px;top:280px;width:940px;display:flex}
-.row2 .slab{flex:1;height:340px;margin-right:32px}
+.row2{position:absolute;left:50px;top:280px;width:1180px;display:flex}
+.row2 .slab{flex:1;height:340px;margin-right:24px}
 .row2 .slab:last-child{margin-right:0}
-/* The third card only when there is a route behind it. (940-64)/3 = 292px, so
+/* The fourth card only when there is a route behind it. (1180-72)/4 = 277px, so
    the wording stays short — "My routes", not a sentence. */
 .row2 .slab.gone{display:none}
 /* No duration when a route is chosen: a route has its own length. The lanes
@@ -110,8 +110,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .routes .mins{display:none}
 .routes .shapes{top:146px}
 .row2 .nm{position:absolute;left:0;top:110px;width:100%;text-align:center;
-          font-size:50px;font-weight:800;white-space:nowrap}
-.row2 .bl{position:absolute;left:40px;top:206px;width:calc(100% - 80px);text-align:center;
+          font-size:44px;font-weight:800;white-space:nowrap}
+.row2 .bl{position:absolute;left:28px;top:206px;width:calc(100% - 56px);text-align:center;
           font-size:19px;font-weight:700;line-height:1.5;color:var(--dim)}
 .row2 .slab.pick .bl{color:#3d520c}
 
@@ -465,6 +465,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="row2">
       <button class="slab" id="pickCasual">
         <span class="nm">Free</span><span class="bl">Flat lane, your pace. Laps stack up as you go.</span></button>
+      <button class="slab" id="pickIntervals">
+        <span class="nm">Intervals</span><span class="bl">Rest and sprint, set up your way. Press to switch.</span></button>
       <button class="slab pick" id="pickGuided">
         <span class="nm">Route</span><span class="bl">Hills in the lane ahead, and a coach in your ear.</span></button>
       <button class="slab gone" id="pickRoutes">
@@ -830,6 +832,7 @@ function refreshControl() {
 renderPlan();
 
 tap($('pickCasual'), () => flow.setControl('casual'));
+tap($('pickIntervals'), () => flow.setControl('intervals'));
 tap($('pickGuided'), () => { flow.setControl('guided'); renderPlan(); });
 tap($('pickRoutes'), () => { flow.setControl('routes'); renderPlan(); });
 tap($('btnBack'),    () => flow.back());
@@ -1148,5 +1151,6 @@ setInterval(() => {
 showScreen('scSetup');
 if (standalone) STRIDE.demo();
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>

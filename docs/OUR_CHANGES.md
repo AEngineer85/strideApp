@@ -25,3 +25,25 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and the summary screen in a desktop browser. Not yet on a treadmill.
+
+## Interval workout
+
+Added in [#PRNUM](https://github.com/AEngineer85/strideApp/pull/PRNUM). How to use it is in [USING.md](USING.md#intervals).
+
+**What it does.** A workout with two settings, Rest and Interval. Each has its own speed and incline, and a button that takes the treadmill there. Moving a slider changes nothing on the treadmill; only the button does. There's no timer.
+
+**Where you see it.** **Intervals** is a choice beside Casual and Guided in all seven interfaces, and its screen takes on the look of the one you use. It shows speed, incline, time, distance, climb, calories, heart rate, how many intervals you've done, and a chart of speed and incline over the workout.
+
+**What it saves.** The workout is recorded like any other, with the name Intervals. Each person's last Rest and Interval settings are kept on the treadmill for next time. Guests' aren't. The number of intervals and where each one started aren't recorded yet.
+
+**Good to know.** The coach doesn't tell you to speed up during a rest, or remark on a changing pace.
+
+**Can it move the belt or the deck?** Yes.
+
+- Pressing **Rest** or **Interval** moves both. The belt gains 1 km/h a second, as RESUME does, and loses 2 km/h a second. The deck moves at your **Incline changes** pace.
+- Pressing one during the warm-up ends the warm-up.
+- RESUME goes back to the last section you pressed. After the safety key comes out, nothing is remembered and you have to press again.
+- Speeds and inclines are kept inside the range your treadmill reports, in the app and not only on the screen.
+- While the belt is on its way to a new speed, the treadmill's own speed buttons are overridden, as they already are during RESUME. Once it arrives they work as usual. PAUSE, STOP and the safety key work throughout.
+
+**Tested on.** Unit tests, all seven screens in a desktop browser, and the Original one in an Android 9 emulator with the simulator build: both buttons, a speed past the limit, pausing, the console's own STOP, resuming and the safety key. Not yet on a treadmill.

@@ -34,7 +34,7 @@ open console/stride/app/src/main/assets/ui/vista.html
 - Add `&hr=1` to a summary to see heart rate zones.
 - `original.html` needs `STRIDE.demo()` typed into the browser's console first.
 
-`stride-core.js` holds what the interfaces share, and `stride-settings.js` is the settings screen for all seven. If you change something in one interface, check the other six.
+`stride-core.js` holds what the interfaces share, and `stride-settings.js` is the settings screen for all seven. `stride-intervals.js` is the interval workout's screen for all seven, with each one's colours in a table at the top; open any interface with `?screen=live-intervals` to try it. If you change something in one interface, check the other six.
 
 They have to run on Chromium 51, the web engine on Android 7 consoles. Avoid `??`, `?.` and flexbox `gap`.
 

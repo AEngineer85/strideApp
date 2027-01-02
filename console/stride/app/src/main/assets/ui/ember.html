@@ -102,11 +102,11 @@ button{font-family:inherit;color:inherit;background:none;border:none;
 .row4 .card:last-child{margin-right:0}
 .row4 .card .big{position:absolute;left:0;top:112px;width:100%}
 
-.row2{position:absolute;left:200px;top:250px;width:880px;display:flex}
-.row2 .card{flex:1;height:320px;margin-right:32px}
+.row2{position:absolute;left:60px;top:250px;width:1160px;display:flex}
+.row2 .card{flex:1;height:320px;margin-right:24px}
 .row2 .card:last-child{margin-right:0}
-.row2 .card .big{position:absolute;left:0;top:112px;width:100%;font-size:52px}
-.row2 .card .sub{position:absolute;left:40px;top:192px;width:calc(100% - 80px);margin:0}
+.row2 .card .big{position:absolute;left:0;top:112px;width:100%;font-size:46px}
+.row2 .card .sub{position:absolute;left:32px;top:192px;width:calc(100% - 64px);margin:0}
 
 .stamp{
   position:absolute;left:0;top:640px;width:1280px;text-align:center;
@@ -452,6 +452,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;
     <div class="row2">
       <button class="card" id="pickCasual">
         <span class="big">Casual</span><span class="sub">Nothing planned. Laps count themselves.</span></button>
+      <button class="card" id="pickIntervals">
+        <span class="big">Intervals</span><span class="sub">Two settings, rest and work. Press to switch.</span></button>
       <button class="card pick" id="pickGuided">
         <span class="big">Guided</span><span class="sub">A shape of hills, and a voice to go with it.</span></button>
       <button class="card gone" id="pickRoutes">
@@ -835,6 +837,7 @@ function refreshControl() {
 renderPlan();
 
 tap($('pickCasual'), () => flow.setControl('casual'));
+tap($('pickIntervals'), () => flow.setControl('intervals'));
 tap($('pickGuided'), () => { flow.setControl('guided'); renderPlan(); });
 tap($('pickRoutes'), () => { flow.setControl('routes'); renderPlan(); });
 tap($('btnBack'),    () => flow.back());
@@ -1174,5 +1177,6 @@ setInterval(() => {
 showScreen('scSetup');
 if (standalone) STRIDE.demo();
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>

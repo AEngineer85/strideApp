@@ -138,12 +138,12 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .row4 .sub{position:absolute;left:0;top:186px;width:100%;text-align:center;
            font-size:14px;color:var(--dim)}
 
-.row2{position:absolute;left:180px;top:230px;width:920px;display:flex}
-.row2 .bay{flex:1;height:340px;margin-right:28px}
+.row2{position:absolute;left:60px;top:230px;width:1160px;display:flex}
+.row2 .bay{flex:1;height:340px;margin-right:20px}
 .row2 .bay:last-child{margin-right:0}
 .row2 .nm{position:absolute;left:0;top:128px;width:100%;text-align:center;
-          font-size:52px;font-weight:300}
-.row2 .sub{position:absolute;left:40px;top:206px;width:calc(100% - 80px);text-align:center;
+          font-size:42px;font-weight:300}
+.row2 .sub{position:absolute;left:32px;top:206px;width:calc(100% - 64px);text-align:center;
            font-size:17px;line-height:1.5;color:var(--dim)}
 .row2 .bay.pick .nm{color:var(--accent)}
 .row2 .bay.pick .sub{color:#a9c4c9}
@@ -479,6 +479,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
       <button class="bay" id="pickCasual">
         <span class="nm">MANUAL</span>
         <span class="sub">You hold speed and incline. Laps counted.</span></button>
+      <button class="bay" id="pickIntervals">
+        <span class="nm">INTERVALS</span>
+        <span class="sub">Two settings, rest and work. Press to switch.</span></button>
       <button class="bay pick" id="pickGuided">
         <span class="nm">GUIDED</span>
         <span class="sub">Incline follows a profile. Speed stays yours.</span></button>
@@ -863,6 +866,7 @@ function refreshControl() {
 renderPlan();
 
 tap($('pickCasual'), () => flow.setControl('casual'));
+tap($('pickIntervals'), () => flow.setControl('intervals'));
 tap($('pickGuided'), () => { flow.setControl('guided'); renderPlan(); });
 tap($('pickRoutes'), () => { flow.setControl('routes'); renderPlan(); });
 tap($('btnBack'),    () => flow.back());
@@ -1261,5 +1265,6 @@ setInterval(() => {
 showScreen('scSetup');
 if (standalone) STRIDE.demo();
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>

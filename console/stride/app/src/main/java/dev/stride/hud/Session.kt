@@ -90,7 +90,7 @@ data class Snapshot(
     val session: Int,
     val workout: String,
     val dmk: Boolean,
-    /** "warmup", "resuming", "stopping" (a gentle stop still slowing the belt),
+    /** "warmup", "resuming", "interval", "stopping" (a gentle stop still slowing the belt),
      *  or empty when no ramp is in flight. */
     val ramping: String,
     /** Seconds left in a timed phase (warm-up / cool-down); 0 otherwise. */
@@ -150,6 +150,8 @@ data class Snapshot(
      * and nothing about anybody's body. See Settings.Person.id.
      */
     val whoId: String = "",
+    /** The interval workout's two settings, or null in any other workout. */
+    val interval: Intervals.View? = null,
     /** Guided walk, or empty on a casual one. */
     val plan: String = "",
     val segment: Int = 0,
@@ -288,6 +290,11 @@ data class Snapshot(
         append("\"who\":\"${esc(who)}\",")
         append("\"whoId\":\"${esc(whoId)}\",")
         append("\"plan\":\"${esc(plan)}\",")
+        interval?.let {
+            append("\"interval\":{\"section\":\"${it.section}\",")
+            append("\"kph\":${"%.3f".format(it.kph)},\"grade\":${"%.1f".format(it.grade)},")
+            append("\"count\":${it.count},\"secs\":${"%.0f".format(it.secs)},\"held\":${it.held}},")
+        }
         append("\"segment\":$segment,")
         append("\"segments\":$segments,")
         append("\"segmentLabel\":\"${esc(segmentLabel)}\",")
