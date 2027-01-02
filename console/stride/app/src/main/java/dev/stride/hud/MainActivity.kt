@@ -866,14 +866,13 @@ class MainActivity : Activity() {
     @Volatile private var lastZoneAt = 0L
 
     /**
-     * Metres climbed, integrated as the walk goes.
+     * Metres climbed and descended, integrated as the walk goes.
      *
      * The HUD has always computed this in the page (see profile() in
      * stride-core.js) and thrown it away at the end. History needs it after the
      * fact, so it is accumulated here too, from the same rise-over-run.
      */
-    @Volatile private var climbM = 0.0
-    @Volatile private var lastClimbMetres = 0.0
+    private val elevation = ElevationMeter()
 
     /** Set once when the belt stops, so the summary screen can show it. */
     @Volatile private var earned: List<String> = emptyList()
@@ -2050,6 +2049,7 @@ class MainActivity : Activity() {
                         .put("activeS", Math.round(w.elapsed))
                         .put("distanceM", Math.round(w.distance))
                         .put("climbM", Math.round(w.climbM))
+                        .put("descentM", Math.round(w.descentM))
                         .put("boardKcal", Math.round(w.calories))
                         .put("avgHr", w.avgPulse)
                         .put("maxHr", w.maxPulse)
@@ -2526,7 +2526,8 @@ class MainActivity : Activity() {
             elapsed = accumulatedMs / 1000.0,
             distance = sessionDistance,
             calories = sessionCalories,
-            climbM = climbM,
+            climbM = elevation.gainM,
+            descentM = elevation.lossM,
             avgSpeed = avgPace(),
             maxSpeed = maxSpeed,
             maxIncline = maxIncline,
@@ -2545,7 +2546,8 @@ class MainActivity : Activity() {
                 nowUptimeMs = SystemClock.elapsedRealtime(),
                 activeS = accumulatedMs / 1000.0,
                 distanceM = sessionDistance,
-                climbM = climbM,
+                climbM = elevation.gainM,
+                descentM = elevation.lossM,
                 boardKcal = sessionCalories,
                 avgHr = avgPulseNow(),
                 maxHr = maxPulse,
@@ -2894,8 +2896,7 @@ class MainActivity : Activity() {
         pulseSamples = 0
         zoneSecs.fill(0.0)
         lastZoneAt = 0L
-        climbM = 0.0
-        lastClimbMetres = 0.0
+        elevation.reset()
         cool = null
         coolHeldMs = 0L
         planHeldSec = 0.0
@@ -3959,12 +3960,8 @@ class MainActivity : Activity() {
             inclineSum += incline
             samples++
 
-            // Rise over run, against ground actually covered. Guarded against
-            // the odometer jumping backwards, which it does when the board
-            // resets its own counter mid-session.
-            val ran = sessionDistance - lastClimbMetres
-            if (ran > 0.0 && ran < 100.0) climbM += ran * incline / 100.0
-            lastClimbMetres = sessionDistance
+            // Rise over run, against ground actually covered.
+            elevation.add(sessionDistance, incline)
 
             // Zero is "no reading", never "no pulse" — see pulseNow.
             if (pulse > 0) {
@@ -4025,6 +4022,8 @@ class MainActivity : Activity() {
             maxSpeed = maxSpeed,
             avgIncline = if (samples > 0) inclineSum / samples else 0.0,
             maxIncline = maxIncline,
+            climbM = elevation.gainM,
+            descentM = elevation.lossM,
             avgPulse = if (pulseSamples > 0) (pulseSum / pulseSamples).toInt() else 0,
             maxPulse = maxPulse,
             hrMax = walkerHrMax,

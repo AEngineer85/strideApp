@@ -70,7 +70,8 @@ class WalkTrace(context: Context) {
         val sec = tS.toLong()
         if (sec <= lastRowSec || rows.size >= MAX_ROWS) return
         lastRowSec = sec
-        rows.add(doubleArrayOf(sec.toDouble(), s.distance, s.speed, s.incline, s.pulse.toDouble()))
+        rows.add(doubleArrayOf(sec.toDouble(), s.distance, s.speed, s.incline, s.pulse.toDouble(),
+            s.climbM - s.descentM))
     }
 
     private fun event(tS: Double, type: String, label: String? = null) {
@@ -89,7 +90,7 @@ class WalkTrace(context: Context) {
     @Synchronized
     fun finish(
         personId: String, startedAtMs: Long, nowUptimeMs: Long, activeS: Double,
-        distanceM: Double, climbM: Double, boardKcal: Double,
+        distanceM: Double, climbM: Double, descentM: Double, boardKcal: Double,
         avgHr: Int, maxHr: Int, plan: String, machine: String,
     ) {
         if (personId.isBlank() || rows.isEmpty()) return
@@ -105,6 +106,7 @@ class WalkTrace(context: Context) {
             .put("activeS", Math.round(activeS))
             .put("distanceM", Math.round(distanceM))
             .put("climbM", Math.round(climbM))
+            .put("descentM", Math.round(descentM))
             .put("boardKcal", Math.round(boardKcal))
             .put("avgHr", avgHr)
             .put("maxHr", maxHr)
@@ -117,7 +119,8 @@ class WalkTrace(context: Context) {
                 .put(Math.round(r[1] * 10) / 10.0)
                 .put(Math.round(r[2] * 10) / 10.0)
                 .put(Math.round(r[3] * 10) / 10.0)
-                .put(r[4].toInt()))
+                .put(r[4].toInt())
+                .put(Math.round(r[5] * 10) / 10.0))
         }
         val walk = JSONObject()
             .put("summary", summary)
@@ -177,7 +180,10 @@ class WalkTrace(context: Context) {
         const val KEEP = 30
         /** Six hours at 1 Hz. A walk longer than that has bigger problems. */
         const val MAX_ROWS = 6 * 3600
-        private val COLUMNS = JSONArray(listOf("tS", "distanceM", "speedKph", "gradePct", "hrBpm"))
+        /** elevationM is height relative to the start of the walk, so it can be
+         *  negative. New columns go on the end: readers may go by position. */
+        private val COLUMNS = JSONArray(listOf(
+            "tS", "distanceM", "speedKph", "gradePct", "hrBpm", "elevationM"))
         private val SAFE_ID = Regex("[0-9a-f-]{36}")
     }
 }
