@@ -120,6 +120,29 @@ Kilometres or miles, 12 or 24 hour clock, brightness, and how long before the sc
 
 Your MQTT broker's details, and a Test button. [The install guide](INSTALL.md#part-2-home-assistant-optional) covers the rest.
 
+### About
+
+Your version, your motor board, and updates.
+
+## Updating STRIDE
+
+The treadmill looks for a new version once a day when it's on wifi. When there is one, **Update available** appears on the home screen.
+
+1. Press **Update available** and read what's new. Anything that changes how the belt or the deck moves is marked.
+2. Press **UPDATE**. Step off the belt and take out the safety key while it downloads.
+3. Android asks if you want to install it. Press **INSTALL**.
+4. STRIDE closes and opens again by itself. Your people, settings and workouts stay.
+
+If the new version changes how the belt or the deck moves, try it with nobody on the belt first.
+
+**The first time**, Android needs to allow STRIDE to install apps. Press **ALLOW**, turn it on, and come back.
+
+**If UPDATE isn't there**, the card says why. Usually a workout is open, or the belt or deck has only just stopped.
+
+**If it doesn't work**, the card says what went wrong and you stay on the version you have. A wrong date on the console is a common cause, because secure downloads need the right one.
+
+To look straight away, go to **Settings > About** and press **CHECK**. To stop it looking, turn off **Check for updates** there.
+
 ## Zwift and other fitness apps
 
 STRIDE shows up over Bluetooth as a standard fitness treadmill (FTMS). Pair with it from Zwift, Kinomap or anything else that supports one. The app sees your speed and incline. It can't change them.

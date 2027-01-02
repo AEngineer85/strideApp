@@ -88,6 +88,9 @@ class Settings(context: Context) {
         const val CLOCK_24 = "clock_24"
         const val BRIGHTNESS = "brightness"       // "dim" | "normal" | "bright"
         const val KEEP_AWAKE = "keep_awake"
+
+        // --- updates ---
+        const val UPDATE_CHECK = "update_check"
         const val PHONE_LINK = "phone_link"
 
         /**
@@ -433,6 +436,9 @@ class Settings(context: Context) {
     fun clock24(): Boolean = prefs.getBoolean(CLOCK_24, true)
     fun keepAwake(): Boolean = prefs.getBoolean(KEEP_AWAKE, true)
 
+    /** Look for a new version. Looking only: installing one always takes a press. */
+    fun updateCheck(): Boolean = prefs.getBoolean(UPDATE_CHECK, true)
+
     /** Off until somebody turns it on: the iPhone app it is for is not out yet. */
     fun phoneLink(): Boolean = prefs.getBoolean(PHONE_LINK, false)
     fun phoneLinkChosen(): Boolean = prefs.contains(PHONE_LINK)
@@ -490,6 +496,7 @@ class Settings(context: Context) {
         .put(CLOCK_24, clock24())
         .put(BRIGHTNESS, prefs.getString(BRIGHTNESS, "normal"))
         .put(KEEP_AWAKE, keepAwake())
+        .put(UPDATE_CHECK, updateCheck())
         .put(PHONE_LINK, phoneLink())
 
     /**
@@ -502,7 +509,7 @@ class Settings(context: Context) {
         val e = prefs.edit()
         when (key) {
             ALLOW_GUEST, HA_ENABLED, MQTT_TLS, COACH_ON, COACH_REMOTE,
-            COACH_MILESTONES, CLOCK_24, KEEP_AWAKE, PHONE_LINK ->
+            COACH_MILESTONES, CLOCK_24, KEEP_AWAKE, PHONE_LINK, UPDATE_CHECK ->
                 e.putBoolean(key, value == "true" || value == "1")
 
             MQTT_PORT, WARMUP_MIN, COOLDOWN_MIN, OPEN_LAP_MIN, SLEEP_MIN ->

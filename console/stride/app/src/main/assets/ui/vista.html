@@ -332,6 +332,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;outline:non
     <div class="row4" id="people"></div>
     <div class="clip">Clip the safety key on first. The belt eases up to <span data-u="warmup">2 km/h</span> as soon as you begin.</div>
     <button class="key dockkey" id="btnSettings" style="right:36px;width:240px">SETTINGS</button>
+    <button class="key gold dockkey" id="btnUpdate" style="right:36px;top:556px;width:330px;display:none">UPDATE AVAILABLE</button>
   </div>
 
   <div class="step gone" id="stControl">
@@ -852,6 +853,8 @@ tap($('btnBegin'), () => flow.commit());
    eight sections of real configuration maintained in five places is how
    the copy nobody opens stops matching the store. */
 tap($('btnSettings'), () => STRIDE_SETTINGS.open());
+/* Shown by stride-settings.js, and only when there is a new version. */
+tap($('btnUpdate'), () => STRIDE_SETTINGS.open('about'));
 
 /* ---- controls ------------------------------------------------------------ */
 let shownScreen = null, shownPhase = null;

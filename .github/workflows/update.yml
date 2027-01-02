@@ -1,0 +1,117 @@
+## Publish a version the treadmill can update itself to.
+##
+## Runs when something is merged into develop. If `versionCode` has gone up
+## since the last release, it builds and tests, then waits for the owner to
+## press Approve, and only then signs and publishes. If it hasn't, it stops
+## after the first job. See docs/RELEASING.md.
+##
+## The signing key is in the `release` environment, which is what makes GitHub
+## hold it back until the approval. Nothing before that job can read it.
+##
+## Separate from release.yml, which is the original project's and runs on its
+## tags.
+name: update
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# One at a time, so two merges can't publish the same version twice.
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      name: ${{ steps.version.outputs.name }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is this a new version?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/update_manifest.py version >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.publish == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.publish == 'true'
+
+      - name: Test
+        if: steps.version.outputs.publish == 'true'
+        working-directory: console/stride
+        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
+
+  publish:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      NAME: ${{ needs.check.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache: nothing another run left behind goes into a signed build.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      # Before the key is anywhere on this machine.
+      - name: Build, unsigned
+        working-directory: console/stride
+        run: |
+          test ! -e local.properties
+          ./gradlew --no-daemon --console=plain assembleRelease
+
+      - name: Sign
+        env:
+          KEYSTORE_B64: ${{ secrets.STRIDE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.STRIDE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The release environment needs STRIDE_KEYSTORE_BASE64 and STRIDE_KEYSTORE_PASSWORD. See docs/RELEASING.md."
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/key.jks"
+          trap 'rm -f "$KEY"' EXIT
+          echo "$KEYSTORE_B64" | base64 --decode > "$KEY"
+          mkdir -p out
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias stride \
+            --ks-pass env:KEYSTORE_PASSWORD --out "out/$TAG.apk" \
+            console/stride/app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Check it, and describe it
+        run: python3 tools/update_manifest.py manifest "out/$TAG.apk" > out/update.json
+
+      # A draft until both files are up, because the treadmill reads whatever
+      # is newest and must never find one without the other.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/update_manifest.py notes > notes.md
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "STRIDE $NAME" \
+            --notes-file notes.md "out/$TAG.apk" out/update.json
+          gh release edit "$TAG" --draft=false --latest

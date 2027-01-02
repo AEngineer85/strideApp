@@ -201,6 +201,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 #btnBack{left:34px;top:660px}
 #btnBegin{right:34px;top:660px}
 #btnSettings{right:34px;top:660px}
+#btnUpdate{left:34px;top:660px;width:300px;border-color:#3f8f92}
 
 /* ===================== live =============================================== */
 /* The dials. A lit ring inside a ring of ticks, with its own glow on the dash
@@ -477,6 +478,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="title">SELECT PROFILE</div>
     <div class="row4" id="people"></div>
     <button class="key2" id="btnSettings"><span class="lab">SETTINGS</span></button>
+    <button class="key2" id="btnUpdate" style="display:none"><span class="lab">UPDATE AVAILABLE</span></button>
   </div>
 
 
@@ -902,6 +904,8 @@ function buildUis(){
    eight sections of real configuration maintained in five places is how
    the copy nobody opens stops matching the store. */
 tap($('btnSettings'), () => STRIDE_SETTINGS.open());
+/* Shown by stride-settings.js, and only when there is a new version. */
+tap($('btnUpdate'), () => STRIDE_SETTINGS.open('about'));
 if ($('btnUiClose')) tap($('btnUiClose'), () => STRIDE_SETTINGS.close());
 
 /* ---- controls -------------------------------------------------------------- */

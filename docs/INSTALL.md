@@ -223,6 +223,8 @@ Please [open an issue](https://github.com/keranm/strideApp/issues) with whatever
 
 You can either install the pre-built release APK or compile it yourself. Both give you the exact same app, though they use different signing keys (see the note below before choosing).
 
+> **For this fork**, use `stride-*.apk` from [our own releases](https://github.com/AEngineer85/strideApp/releases/latest) with the commands in Option A. Only that one can [update itself over wifi](USING.md#updating-stride) to our later versions. Changing from one of the others means uninstalling first, which wipes your settings and workouts.
+
 #### Option A: Install the released APK
 
 No build tools needed, just `adb` from step 1.4.

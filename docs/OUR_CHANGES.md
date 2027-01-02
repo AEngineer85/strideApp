@@ -67,3 +67,30 @@ Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and all seven interfaces and the zone editor in a desktop browser with made-up readings. Not yet in the simulator, with a real strap or on a treadmill.
+
+## Updates over wifi
+
+Added in [#15](https://github.com/AEngineer85/strideApp/pull/15). How new versions are published: [RELEASING.md](RELEASING.md).
+
+**What it does.** The treadmill looks for a new version once a day over wifi, and tells you when there is one. Press UPDATE and it downloads, checks and installs it, then STRIDE opens again by itself. Nothing installs unless you ask, and Android asks you to confirm each time.
+
+**Where you see it.** An "Update available" button on the home screen of all seven interfaces, and a card in **Settings > About** with what's new. Changes to how the belt or deck moves are marked there.
+
+**When it waits.** UPDATE works only from the home screen, with no workout open and with the treadmill reporting that the belt and the deck have been still for 10 seconds. While an update is running, STRIDE won't start a workout or move the deck. If the belt moves, the update stops.
+
+**What it refuses.** Before Android sees the file, STRIDE checks that it is complete, is STRIDE and not the simulator, is newer than what's installed, and is signed with the same key. Downloads come only from GitHub, over a secure connection.
+
+**What it saves.** In the console's own settings:
+
+| | |
+|---|---|
+| `update_check` | Whether to look once a day. On unless you turn it off. |
+| `updated_to`, `updated_moves` | The version just installed, and whether it changed the belt or deck, until you press GOT IT. |
+
+**What it sends.** An ordinary web request to GitHub, which sees your internet address as any website does. Nothing about you, your workouts or your treadmill.
+
+**Good to know.** The first version with this in it has to be installed from a computer, and every version has to be signed with the same key. Our version numbers start at 1.1.0 (1001), well above the original project's, so the two can't be confused. Builds you make yourself don't look for updates.
+
+**Can it move the belt or the deck?** No. But installing closes STRIDE, and on a Gen 6 or earlier motor board a moving belt can keep going without it. STRIDE notices a belt that starts by itself only after about 2 metres of movement, because the motor board doesn't report its speed then. That's why it waits for a still belt, and asks you to step off and take out the safety key.
+
+**Tested on.** Unit tests, all seven interfaces in a desktop browser, and real updates in an Android 9 emulator with the simulator's pretend board. There, a full update reopened STRIDE with its data kept. A damaged file, another app and a file signed with a different key were refused, and a belt that started moving called the update off. Not yet on a treadmill, and not on Android 7 or 13. The workflow that publishes releases hasn't run yet.

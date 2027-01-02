@@ -1,0 +1,17 @@
+{
+  "versionCode": 1001,
+  "notes": [
+    {
+      "title": "Updates over wifi",
+      "text": "The treadmill tells you when there is a new version, and installs it when you say so."
+    },
+    {
+      "title": "Heart rate zones",
+      "text": "Set your own zones, and see the one you're in during a workout."
+    },
+    {
+      "title": "Climb and descent",
+      "text": "Each workout keeps its total climb and its total descent."
+    }
+  ]
+}
