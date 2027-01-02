@@ -1168,6 +1168,13 @@ class MainActivity : Activity() {
         @JavascriptInterface fun history(who: String): String =
             HistoryPage.json(history.recent(who, History.KEEP), System.currentTimeMillis())
 
+        /** The splits and traces kept with one of [who]'s workouts, or "". */
+        @JavascriptInterface fun runDetail(who: String, id: String): String =
+            runStore.load(id, history.ids(who))
+
+        /** The workout on the summary screen, recorded or not: `{walk, detail}`. */
+        @JavascriptInterface fun lastRun(): String = lastRun
+
         /** Straight to the workout proper, keeping whatever pace is set. */
         @JavascriptInterface fun skipWarmup() {
             if (session != Session.WARMUP) return
@@ -1553,6 +1560,13 @@ class MainActivity : Activity() {
             // uses come off a cached copy.
             refreshWalkerHrMax()
             Log.i(TAG, "settings: age for $name -> ${if (clean > 0) "$clean" else "not given"}")
+            return cfg.json().toString()
+        }
+
+        /** Resting heart rate, for the VO2 max estimate. Anything unbelievable clears it. */
+        @JavascriptInterface fun setPersonRestingHr(name: String, bpm: Int): String {
+            val clean = if (bpm in Vo2Estimate.RESTING) bpm else 0
+            cfg.savePeople(cfg.people().map { if (it.name == name) it.copy(restingHr = clean) else it })
             return cfg.json().toString()
         }
 
@@ -1987,6 +2001,11 @@ class MainActivity : Activity() {
 
     /** Every walk this console has recorded — see History. */
     private val history by lazy { History(this) }
+
+    /** Splits, traces and recovery for the workout on now, and for past ones. */
+    private val runRecorder = RunRecorder()
+    private val runStore by lazy { RunStore(java.io.File(filesDir, "runs")) }
+    @Volatile private var lastRun = ""
 
     private val timeChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -2522,9 +2541,11 @@ class MainActivity : Activity() {
         Log.i(TAG, "workout ended: ${"%.0f".format(sessionDistance)} m in " +
                 "${accumulatedMs / 1000} s, ${"%.0f".format(sessionCalories)} kcal" +
                 if (pulseSamples > 0) ", hr ${avgPulseNow()}/${maxPulse}" else "")
+        val detail = runRecorder.json(cfg.person(walker)?.restingHr ?: 0, walkerHrMax,
+            if (walkerHrMax > 0) zoneSecs.map { Math.round(it).toInt() } else emptyList())
         // Recorded before the screen draws, so the summary can show what this
         // walk beat. Guests are summarised and forgotten — see History.record.
-        earned = history.record(History.Walk(
+        val done = History.Walk(
             who = walker,
             startedAt = sessionStartWall(),
             elapsed = accumulatedMs / 1000.0,
@@ -2538,7 +2559,16 @@ class MainActivity : Activity() {
             avgPulse = avgPulseNow(),
             maxPulse = maxPulse,
             plan = planName,
-        ), startUptimeMs = sessionStartedUptime)
+            id = java.util.UUID.randomUUID().toString(),
+            vo2max = detail.optDouble("vo2max", 0.0),
+        )
+        earned = history.record(done, startUptimeMs = sessionStartedUptime)
+        lastRun = JSONObject().put("walk", done.json()).put("detail", detail).toString()
+        val kept = history.ids()
+        if (done.id in kept) {
+            if (!runStore.save(done.id, detail.toString())) Log.w(TAG, "could not keep this workout's splits")
+            runStore.keepOnly(kept)
+        }
         if (earned.isNotEmpty()) Log.i(TAG, "achievements: ${earned.joinToString("; ")}")
         // Kept for the walker's phone on the same terms History keeps it:
         // a named walker and a walk long enough to be one.
@@ -2908,6 +2938,8 @@ class MainActivity : Activity() {
         sessionStartedAt = System.currentTimeMillis()
         sessionStartedUptime = SystemClock.elapsedRealtime()
         walkTrace.begin(sessionStartedUptime)
+        runRecorder.begin()
+        lastRun = ""
     }
 
     /**
@@ -3751,6 +3783,7 @@ class MainActivity : Activity() {
             val snap = accumulate(v)
             lastSnap = snap
             walkTrace.tick(snap, SystemClock.elapsedRealtime())
+            runRecorder.frame(snap)
             watchSlip(snap)
             ftms.update(snap)
             // Through repaint() rather than push(), so the session stamped on

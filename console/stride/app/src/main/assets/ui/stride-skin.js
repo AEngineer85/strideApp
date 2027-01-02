@@ -21,10 +21,12 @@
   /* vars   CSS custom properties for the sheet below
      css    what custom properties cannot say
      `inc` and `spd` mark incline and speed wherever they appear; `on` is the
-     interface's own accent. */
+     interface's own accent. `heart` and `pace` are a pair to draw on one chart,
+     so they never match even where `spd` is a red. */
   var THEMES = {
     original: { vars: {
       bg: 'radial-gradient(ellipse 900px 520px at 50% 44%,rgba(28,58,140,.55) 0%,rgba(10,21,51,.25) 45%,transparent 72%) #050b1f',
+      pace: '#ff9d3c', heart: '#ff5c7a',
       font: '"Helvetica Neue",Arial,sans-serif', light: 300, bold: 400,
       ink: '#eaf0ff', dim: '#8fa3d4', inc: '#39e0ff', spd: '#ff9d3c',
       panel: 'linear-gradient(180deg,rgba(30,60,116,.5),rgba(12,26,62,.62))', line: '#34629c', r: '14px',
@@ -40,6 +42,7 @@
 
     ember: { vars: {
       bg: 'radial-gradient(ellipse 760px 420px at 50% 42%,rgba(120,48,12,.42),rgba(60,24,8,.16) 55%,transparent 78%) #0b0a09',
+      pace: '#e0a458', heart: '#f0745f',
       font: '-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif', light: 200, bold: 400,
       ink: '#f4efe6', dim: '#a89d8f', inc: '#9fc3d4', spd: '#e0a458',
       panel: 'rgba(19,17,16,.84)', line: '#38312b', r: '8px',
@@ -52,6 +55,7 @@
 
     cluster: { vars: {
       bg: 'linear-gradient(180deg,#0d0f10,#141a1c 45%,#0d0f10)',
+      pace: '#e5b567', heart: '#ee5a4e',
       font: '-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif', light: 300, bold: 400,
       ink: '#eef3f5', dim: '#8b969b', inc: '#6fd0e0', spd: '#e5b567',
       panel: 'linear-gradient(127deg,rgba(255,255,255,.06) 0%,rgba(255,255,255,.025) 38%,rgba(255,255,255,0) 38.4%),linear-gradient(180deg,#1a2023,#12171a)', line: '#333d42', r: '9px',
@@ -64,6 +68,7 @@
 
     daylight: { vars: {
       bg: 'url(daylight/sheet.webp) #f3ecdd',
+      pace: '#2f6c9c', heart: '#b02b26',
       font: '"Helvetica Neue",Helvetica,Arial,sans-serif', light: 700, bold: 700,
       ink: '#22304a', dim: '#5d6678', inc: '#2f6c9c', spd: '#c4502f',
       panel: '#f7f1e4', line: '#d9cfba', r: '12px',
@@ -76,6 +81,7 @@
 
     pacer: { vars: {
       bg: 'linear-gradient(rgba(22,18,31,.72),rgba(22,18,31,.94) 46%),url(pacer/stadium.webp) 50% 0/1280px auto no-repeat #16121f',
+      pace: '#ffb347', heart: '#ff8276',
       font: '"Avenir Next","Trebuchet MS",Verdana,sans-serif', light: 800, bold: 700,
       ink: '#f7f4ff', dim: '#a89bc2', inc: '#7cc8ff', spd: '#ffb347',
       panel: 'linear-gradient(170deg,rgba(52,43,78,.93),rgba(30,24,44,.94))', line: '#54487a', r: '22px',
@@ -88,6 +94,7 @@
 
     vista: { vars: {
       bg: 'linear-gradient(rgba(20,19,48,.25),rgba(28,26,61,.96) 200px),url(vista/sky-night.webp) 0 0/1280px 540px no-repeat #1c1a3d',
+      pace: '#f6a552', heart: '#ff7f86',
       font: 'Roboto,"Helvetica Neue",Arial,sans-serif', light: 800, bold: 700,
       ink: '#fff6e6', dim: '#b9b3d6', inc: '#8cc7ff', spd: '#f6a552',
       panel: 'rgba(20,19,48,.86)', line: '#47437a', r: '20px',
@@ -100,6 +107,7 @@
 
     clay: { vars: {
       bg: 'url(clay/back.webp) 0 0/1280px 800px no-repeat #efebe0',
+      pace: '#1f5777', heart: '#c9443f',
       font: '"Space Grotesk",Roboto,"Helvetica Neue",Arial,sans-serif', light: 700, bold: 700,
       ink: '#1d2f3a', dim: '#51636b', inc: '#1f5777', spd: '#c9443f',
       panel: 'rgba(247,243,233,.95)', line: '#d5cdbb', r: '28px',
@@ -196,5 +204,19 @@
     });
   }
 
-  global.STRIDE_SKIN = { sheet: sheet, at: at, button: button, bar: bar, vars: theme.vars };
+  /** A button in the top right corner of one of the interface's own screens. */
+  function corner(screen, label, press) {
+    var back = doc.getElementById('btnBack'), b = back.cloneNode(true);
+    b.id = '';
+    b.classList.remove('gone');
+    var lab = b.querySelector('.lab');
+    (lab || b).textContent = label;
+    if (lab) lab.style.cssText = 'position:absolute;left:0;right:0;top:0;width:auto;line-height:62px';
+    screen.appendChild(b);
+    b.style.cssText = 'position:absolute;bottom:auto;right:auto;margin:0;min-width:0;max-width:none;padding:0;text-align:center;' +
+      'white-space:nowrap;letter-spacing:.06em;line-height:60px;' + at(1068, ui === 'cluster' ? 84 : 22, 180, 64);
+    return STRIDE.tap(b, press);
+  }
+
+  global.STRIDE_SKIN = { sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
 })(window);

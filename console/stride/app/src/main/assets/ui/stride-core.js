@@ -1527,7 +1527,7 @@ function stub() {
     }
     for (i = 0; i < 31; i++) {
       var secs = 1500 + i * 397 % 1700, kph = 6.2 + i * 7 % 23 / 10, hills = i % 3 === 1;
-      walks.push({ id: 'demo' + i, who: 'Sam', startedAt: i === 30 ? 0 : now - Math.round(i * 2.6 * day) - 3600000, elapsed: secs,
+      walks.push({ id: 'demo' + i, vo2max: i % 5 === 4 || i > 24 ? 0 : 44.6 - i * .12 + i * 7 % 5 / 4, who: 'Sam', startedAt: i === 30 ? 0 : now - Math.round(i * 2.6 * day) - 3600000, elapsed: secs,
         distance: Math.round(secs * kph / 3.6), calories: Math.round(secs / 5), climbM: hills ? 84 : 6, descentM: hills ? 61 : 2,
         avgSpeed: kph, maxSpeed: kph + 1.4, maxIncline: hills ? 9.5 : 1.5, avgPulse: i % 5 === 4 ? 0 : 134 + i % 9,
         maxPulse: i % 5 === 4 ? 0 : 161 + i % 9, plan: hills ? 'Rolling hills' : i % 7 === 3 ? 'Thursday the hill' : '' });
@@ -1540,6 +1540,29 @@ function stub() {
     }
     return JSON.stringify({ walks: walks, weeks: weeks, total: sum(walks),
       month: sum(walks.filter(function (w) { return w.startedAt > now - 30 * day; })) });
+  };
+  /* The detail RunRecorder.kt keeps: a run with hills, a strap that dropped out
+     for a minute, and a cool-down. */
+  s.runDetail = function (who, id) {
+    if (id && +id.slice(4) > 24) return '';
+    var S = [], mi = [], km = [], rec = [], t, i, runSec = 2280, hr = 88;
+    for (t = 2.5; t < runSec + 180; t += 10) {
+      var cool = t > runSec, kph = t < 180 ? 5 : cool ? 9.4 - 6 * (t - runSec) / 180 : 9 + 1.4 * Math.sin(t / 260);
+      hr += ((cool ? 104 : 96 + kph * 6.4) - hr) * .09;
+      S.push([t, t > 900 && t < 960 ? 0 : Math.round(hr + 2 * Math.sin(t / 31)), +kph.toFixed(1), 2]);
+    }
+    [[mi, 1609.344], [km, 1000]].forEach(function (u) {
+      for (var m = 0, n = 1; m < 5700; m += u[1], n++) {
+        var len = Math.min(u[1], 5700 - m);
+        u[0].push([n, +(len * (.4 + .018 * ((n * 5) % 4 - 1))).toFixed(1), +len.toFixed(1), 128 + (n * 7) % 24, (n * 5) % 13]);
+      }
+    });
+    for (i = 0; i < 180; i++) rec.push([i, Math.round(104 + 52 * Math.exp(-i / 70))]);
+    return JSON.stringify({ v: 1, bucket: 10, samples: S, splitsMi: mi, splitsKm: km, recovery: rec, runSec: runSec,
+      zoneSecs: [60, 180, 420, 1010, 640, 150], vo2max: 44.6, vo2why: '' });
+  };
+  s.lastRun = function () {
+    return JSON.stringify({ walk: JSON.parse(s.history()).walks[0], detail: JSON.parse(s.runDetail()) });
   };
   global.Stride = s;
   return true;

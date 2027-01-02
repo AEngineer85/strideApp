@@ -59,3 +59,34 @@ Added in [#7](https://github.com/AEngineer85/strideApp/pull/7). How to use it is
 **Where it came from.** Ported from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), which has a history screen with weekly distance. Redrawn here for the seven interfaces.
 
 **Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill.
+
+## Detailed summary
+
+Added in [#9](https://github.com/AEngineer85/strideApp/pull/9). How to use it is in [USING.md](USING.md#afterwards).
+
+**What it does.** Opens up a workout in full:
+
+- **Splits** for each kilometre or mile: time, pace, average heart rate and climb, with the fastest picked out.
+- **Heart rate and speed** drawn across the workout, with your time in each zone. A strap that drops out leaves a gap.
+- **Recovery**: how far your heart rate fell one and two minutes into the cool-down.
+- **VO2 max**, estimated from that workout, and a trend of it on the history screen.
+
+**Where you see it.** **DETAILS** on the summary, and any workout you tap in **HISTORY**. All seven interfaces.
+
+**What it saves.**
+
+| | |
+|---|---|
+| `runs/<id>.json` | One file for each recorded workout, about 10 KB: a point every 5 seconds (wider on long ones), the splits both ways, and the recovery. Deleted when its workout drops off the end of the history. |
+| `id`, `vo2max` | Added to each workout in the history. |
+| `resting_hr` | A person's resting heart rate, if they give one in Settings. |
+
+**Good to know.** Splits stop when the cool-down starts. Workouts from before this have no splits or graphs, and say so. A guest can open DETAILS, but nothing is kept.
+
+The VO2 max figure is an estimate from heart rate and the textbook cost of running at that speed and incline. It needs an age, a resting heart rate, and ten steady minutes at 60% or more of the range between resting and maximum. It assumes an average speed of response for your heart. Use it to watch a trend, not as a measurement.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** The splits, recovery, trace and VO2 max code is [1h8fulkat's](https://github.com/1h8fulkat/strideApp), with its tests. Their version also learns how quickly each person's heart responds, which this doesn't have. The screens were redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, including made-up runs with a known VO2 max, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill, and not yet with a real strap.

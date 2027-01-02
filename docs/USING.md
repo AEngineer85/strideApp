@@ -62,6 +62,8 @@ The summary shows your time, distance, calories and climb. Climb counts uphill o
 
 ![A summary with heart rate zones](screenshots/summary.webp)
 
+Press **DETAILS** for your splits, a graph of your heart rate and speed, how quickly your heart rate recovered, and an estimate of your VO2 max. The estimate needs your age and your resting heart rate, which you add in **Settings → Who works out**.
+
 ### History
 
 Tap your name, then **HISTORY**. You'll see your past workouts, your distance each week, and your totals. Tap a workout to open it. Guests don't have one.

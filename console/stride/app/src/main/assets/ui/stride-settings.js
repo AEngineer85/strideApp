@@ -345,6 +345,26 @@
     return s;
   }
 
+  /* The same bargain as age: 0 is "not set", and the first tap up lands on an
+     ordinary figure. The range matches Vo2Estimate.RESTING. */
+  function restingStepper(p) {
+    var s = el('div', 'sx-step'), v = el('div', 'sx-v'), value = p.resting_hr || 0;
+    var draw = function () { v.innerHTML = value ? value + '<small>bpm</small>' : '<small>not set</small>'; };
+    var bump = function (d) {
+      value = value ? value + d : d > 0 ? 60 : 0;
+      if (value > 100) value = 100;
+      if (value < 30) value = 0;
+      draw();
+      try { S = JSON.parse(bridge().setPersonRestingHr(p.name, value)); } catch (e) {}
+      p.resting_hr = value;
+    };
+    s.appendChild(press(el('button', '', '&minus;'), function () { bump(-1); }));
+    s.appendChild(v);
+    s.appendChild(press(el('button', '', '+'), function () { bump(1); }));
+    draw();
+    return s;
+  }
+
   /* What a stored password looks like from here. The console does not send
      the password itself — Settings.json() sends `mqtt_pass_set` instead — so
      this is a statement that one exists, never the thing itself. */
@@ -665,6 +685,10 @@
         'those and nothing else — the estimate behind it is rough anyway, so ' +
         'the coach talks in words rather than numbers either way.',
         ageStepper(p)));
+      detail.appendChild(row('Resting heart rate',
+        'Your pulse sitting quietly, first thing in the morning if you can. With your ' +
+        'age, it lets STRIDE estimate your VO2 max from a workout. Used for nothing else.',
+        restingStepper(p)));
       detail.appendChild(row('Record to Home Assistant',
         'Their distance, time and calories, published under their own name.',
         toggle(null, p.publish, function (on) {
