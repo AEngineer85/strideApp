@@ -892,26 +892,51 @@
       // Its row is the last child of this box, so the list's own line is missing.
       box.style.borderBottom = '1px solid rgba(30,48,104,.6)';
       var showing = '';     // what is drawn, so a tick only redraws a change
-      var linking = false;
+      var linking = null;   // what stravaOpen gave, while the code is up
 
       function start() {
         var o = {};
         try { o = JSON.parse(bridge().stravaOpen(p.id)); } catch (e) {}
         if (!o.url) { draw(o.error || 'The link page could not open.'); return; }
-        linking = true;
+        linking = o;
+        steps();
+      }
+
+      /* What to do, beside the code. The first person also has to make the
+         Strava app, and the list moves on by itself once that is saved. */
+      function steps() {
+        var o = linking, name = esc(p.name);
+        var first = !(linking.app = !!stravaOf(p).app);
+        var list = first ? [
+          'Scan the code with your phone. It must be on the same wifi as the treadmill.',
+          'The phone shows what to enter on Strava\'s website. Strava calls this making an app, but there is nothing to install.',
+          'Strava gives you a Client ID and a Client Secret. Copy both into the phone page and press <b>Save</b>.',
+          'Press <b>Connect with Strava</b> and approve. Leave the box about uploading ticked.'
+        ] : [
+          'Scan the code with ' + name + '\'s phone, or carry on there if it is already open. It must be on the same wifi as the treadmill.',
+          'Press <b>Connect with Strava</b> and sign in as ' + name + '.',
+          'Leave the box about uploading ticked, and approve.'
+        ];
         box.innerHTML = '';
         var r = el('div', 'sx-row');
         r.appendChild(drawQr(o.qr));
         var t = el('div', 'sx-lbl');
-        t.appendChild(el('div', 'sx-n', 'Scan with ' + esc(p.name) + '\'s phone'));
-        t.appendChild(el('div', 'sx-d', 'The phone must be on the same wifi as the treadmill. ' +
-          'It signs in to Strava, then this screen updates by itself. Open for ' + o.minutes + ' minutes.'));
-        var at = el('div', 'sx-ro', esc(o.url));
-        at.style.marginTop = '12px';
+        t.appendChild(el('div', 'sx-n', first ? 'Set up Strava, once for this treadmill' : 'Link ' + name + ' to Strava'));
+        t.appendChild(el('div', 'sx-d', first
+          ? 'About 5 minutes. Whoever does this needs a Strava subscription.'
+          : 'This screen changes to Linked by itself.'));
+        list.forEach(function (text, i) {
+          var line = el('div', '', (i + 1) + '. ' + text);
+          line.style.cssText = 'margin-top:10px;font-size:18px;line-height:1.35;color:#eaf0ff';
+          t.appendChild(line);
+        });
+        var at = el('div', 'sx-ro', 'No camera? Open ' + esc(o.url));
+        at.style.marginTop = '14px';
         t.appendChild(at);
+        t.appendChild(el('div', 'sx-d', 'The page stays open for ' + o.minutes + ' minutes.'));
         r.appendChild(t);
         r.appendChild(press(el('button', 'sx-pill', 'CANCEL'), function () {
-          linking = false;
+          linking = null;
           try { bridge().stravaClose(); } catch (e) {}
           draw();
         }));
@@ -932,6 +957,7 @@
             (s.waiting ? 'Workouts waiting will send after that.' : '')];
         } else {
           bits = ['Send ' + esc(p.name) + '\'s workouts to their own Strava account.'];
+          if (!s.app) bits.push('The first time takes about 5 minutes and needs a Strava subscription. The steps are on the next screen.');
         }
         if (problem) bits = [esc(problem)];
         var ctl = el('div');
@@ -953,8 +979,8 @@
         if (!box.parentNode || !detail.contains(box)) { pane.sxTick = null; return; }
         var s = stravaOf(p);
         if (linking) {
-          if (s.open) return;
-          linking = false;                    // linked, or the page timed out
+          if (s.open) { if (!!s.app !== linking.app) steps(); return; }
+          linking = null;                    // linked, or the page timed out
           draw(s.linked && !s.relink ? '' : 'The link page closed before Strava was linked. Try again.');
           drawPeople();
         } else if (JSON.stringify(s) !== showing) draw();

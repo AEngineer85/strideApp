@@ -301,10 +301,12 @@ class StravaTest {
         val s = link()
         val setup = StravaSetup(s, { "<Nick>" }, port = 0) { "127.0.0.1" }
         val url = setup.open("nick").getString("url")
-        assertTrue("Client Secret" in fetch(url).second)
+        val form = fetch(url).second
+        for (step in listOf("Step 1 of 2", "Client Secret", "<code>127.0.0.1</code>", "subscription")) assertTrue(step, step in form)
         assertTrue("look right" in fetch("$url/app", "id=abc&secret=no").second)
         assertEquals(303, fetch("$url/app", "id=123&secret=$secret").first)
         val page = fetch(url).second
+        assertTrue("Step 2 of 2" in page)
         assertFalse(secret in page)
         assertFalse("<Nick>" in page)
         val state = Regex("state=([a-z0-9]+)").find(page)!!.groupValues[1]

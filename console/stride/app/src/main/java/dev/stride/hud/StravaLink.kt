@@ -86,6 +86,8 @@ class StravaLink(
     @Synchronized private fun link(personId: String): JSONObject? = links().optJSONObject(personId)
     @Synchronized fun linked(personId: String) = personId.isNotBlank() && links().has(personId)
 
+    @Synchronized fun anyLinked() = links().length() > 0
+
     fun authorizeUrl(redirect: String, state: String) = api.authorizeUrl(appId(), redirect, state)
 
     /** Trade the code from Strava's page for this person's tokens. Null, or what went wrong. */

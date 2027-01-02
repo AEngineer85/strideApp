@@ -74,7 +74,7 @@ Added in [#8](https://github.com/AEngineer85/strideApp/pull/8).
 
 **What it does.** Anyone on the treadmill can link their own Strava account. After that, their workouts go to Strava when they finish, with distance, time, calories, heart rate and the climb from the incline.
 
-**Where you see it.** **Settings → Who works out**, then tap a name. The steps are in [USING.md](USING.md#strava).
+**Where you see it.** **Settings → Who works out**, then tap a name. The first time, the treadmill's screen and the phone page walk you through making the Strava app and linking it, step by step. The same steps are in [USING.md](USING.md#strava).
 
 **What it sends.** One file per workout, with a point for each second: time, distance, height, and heart rate if there was one. It goes up as an indoor Run or Walk, depending on whether most of the distance was at 7.5 km/h (4.7 mph) or faster. STRIDE only asks Strava for permission to add workouts, so it can't read anyone's activities. Strava works out its own climb from the heights and may show a different figure, so the treadmill's figure is also in the description.
 

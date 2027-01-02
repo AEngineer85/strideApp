@@ -20,7 +20,7 @@ import java.security.SecureRandom
  * shows a QR code, the phone signs in, and Strava sends the phone back here.
  *
  * **How it is kept small.** The server exists only while the link screen is
- * open, for one person, for [OPEN_MS] at most. Every address starts with a
+ * open, for one person, for [OPEN_MS] at most, or [FIRST_MS] the first time. Every address starts with a
  * random code shown on the console, and enough wrong guesses close it. It can
  * save a Strava app and finish a sign-in. It can't read anything back out, and
  * it can't reach the belt.
@@ -32,8 +32,9 @@ class StravaSetup(
     private val port: Int = PORT,
     private val address: () -> String? = ::homeAddress,
 ) {
-    private class Visit(val personId: String, val code: String, val state: String, val server: ServerSocket) {
-        val closesAt = System.nanoTime() + OPEN_MS * 1_000_000
+    private class Visit(val personId: String, val code: String, val state: String, val server: ServerSocket,
+                        openMs: Long) {
+        val closesAt = System.nanoTime() + openMs * 1_000_000
         @Volatile var wrong = 0
         fun expired() = System.nanoTime() > closesAt
     }
@@ -54,11 +55,12 @@ class StravaSetup(
             log("setup port busy (${e.message})")
             return JSONObject().put("error", "The link page couldn't open. Restart STRIDE and try again.")
         }
-        val v = Visit(personId, word(8), word(24), socket)
+        val openMs = if (strava.hasApp()) OPEN_MS else FIRST_MS
+        val v = Visit(personId, word(8), word(24), socket, openMs)
         visit = v
         Thread({ serve(v) }, "stride-strava-setup").apply { isDaemon = true }.start()
         val url = "http://$ip:${socket.localPort}/${v.code}"
-        return JSONObject().put("url", url).put("qr", qr(url)).put("minutes", OPEN_MS / 60_000)
+        return JSONObject().put("url", url).put("qr", qr(url)).put("minutes", openMs / 60_000)
     }
 
     @Synchronized
@@ -135,22 +137,34 @@ class StravaSetup(
 
     private fun appForm(v: Visit, r: Request, problem: String): Page {
         val domain = esc(r.host.substringBefore(':'))
-        return Page(200, page("Set up Strava", warn(problem) +
-            "<p>This is needed once for the whole treadmill.</p><ol>" +
-            "<li>Open <a target=_blank rel=noopener href=https://www.strava.com/settings/api>strava.com/settings/api</a> and create an app. Any name and website will do.</li>" +
-            "<li>Set <b>Authorization Callback Domain</b> to <code>$domain</code></li>" +
-            "<li>Copy the Client ID and Client Secret here.</li></ol>" +
-            "<form method=post action=/${v.code}/app><label>Client ID<input name=id inputmode=numeric autocomplete=off required></label>" +
+        return Page(200, page("Step 1 of 2: Set up Strava", warn(problem) +
+            "<p>This is needed once for the whole treadmill, and takes about 5 minutes. " +
+            "Whoever does it needs a Strava subscription. Strava calls what you make here an app, but there is nothing to install.</p><ol>" +
+            "<li>Open <a target=_blank rel=noopener href=https://www.strava.com/settings/api>strava.com/settings/api</a> and sign in. Come back to this page when you need to.</li>" +
+            "<li>Fill in the form there:<table>" +
+            "<tr><td>Name<td><code>STRIDE treadmill</code>" +
+            "<tr><td>Category<td>Any" +
+            "<tr><td>Club<td>Leave empty" +
+            "<tr><td>Website<td><code>https://example.com</code>" +
+            "<tr><td>Authorization Callback Domain<td><code>$domain</code></table>" +
+            "The last one has to match exactly. If Strava asks for an icon, any picture will do.</li>" +
+            "<li>Create it. Strava then shows a <b>Client ID</b> and a <b>Client Secret</b>.</li>" +
+            "<li>Copy both into the boxes below and press <b>Save</b>.</li></ol>" +
+            "<form method=post action=/${v.code}/app><label>Client ID<input name=id inputmode=numeric autocomplete=off required value=\"${esc(r.form["id"].orEmpty())}\"></label>" +
             "<label>Client Secret<input name=secret autocomplete=off autocapitalize=off spellcheck=false required></label>" +
             "<button>Save</button></form>" +
-            "<p class=s>They are kept on the treadmill only. This page is not encrypted, so use your own wifi.</p>"))
+            "<p class=s>They are kept on the treadmill only. Don't share the secret. This page is not encrypted, so use your own wifi.</p>"))
     }
 
     private fun linkPage(v: Visit, r: Request, who: String, problem: String): Page {
         val direct = strava.authorizeUrl("http://${r.host}/${v.code}/callback", v.state)
         val local = strava.authorizeUrl("http://localhost/", v.state)
-        return Page(200, page("Link $who to Strava", warn(problem) +
-            "<p>Sign in to Strava as <b>$who</b>. If this phone uses someone else's Strava, sign out there first.</p>" +
+        return Page(200, page(if (strava.anyLinked()) "Link $who to Strava" else "Step 2 of 2: Link $who", warn(problem) +
+            "<ol><li>Press the button and sign in to Strava as <b>$who</b>. If this phone uses someone else's Strava, sign out there first.</li>" +
+            "<li>Leave the box about uploading activities ticked, and approve.</li>" +
+            "<li>You come back here, and the treadmill's screen changes to Linked.</li></ol>" +
+            (if (strava.anyLinked()) "<p>A new Strava app only accepts the person who made it. To add anyone else, they first raise its limit to 10 people at " +
+                "<a target=_blank rel=noopener href=https://www.strava.com/settings/api>strava.com/settings/api</a>.</p>" else "") +
             "<p><a class=b href=\"${esc(direct)}\">Connect with Strava</a></p>" +
             "<details><summary>Strava says the redirect address is invalid</summary>" +
             "<p>Set the app's Authorization Callback Domain to <code>${esc(r.host.substringBefore(':'))}</code> and try again. Or do it by hand:</p>" +
@@ -169,7 +183,8 @@ class StravaSetup(
         "<title>$title</title><style>body{font:17px/1.5 sans-serif;max-width:30em;margin:0 auto;padding:24px;color:#1d2433;background:#fff}" +
         "h1{font-size:26px}label{display:block;margin:14px 0}input{display:block;width:100%;box-sizing:border-box;font-size:17px;padding:12px;margin:6px 0;border:1px solid #8a93a6;border-radius:8px}" +
         "button,.b{display:inline-block;background:#c73800;color:#fff;border:0;border-radius:8px;padding:14px 22px;font-size:18px;font-weight:700;text-decoration:none}" +
-        "code{background:#eef0f4;padding:2px 6px;border-radius:4px}.w{background:#fdecea;color:#7a1c10;padding:12px;border-radius:8px}.s{font-size:15px;color:#555e70}" +
+        "table{margin:10px 0;border-collapse:collapse}td{padding:6px 12px 6px 0;vertical-align:top;border-top:1px solid #dde1e8}" +
+        "code{-webkit-user-select:all;user-select:all;word-break:break-all;background:#eef0f4;padding:2px 6px;border-radius:4px}.w{background:#fdecea;color:#7a1c10;padding:12px;border-radius:8px}.s{font-size:15px;color:#555e70}" +
         "summary{padding:10px 0}li{margin:8px 0}</style><h1>$title</h1>$body</html>"
 
     private fun read(input: InputStream): Request? {
@@ -204,6 +219,8 @@ class StravaSetup(
         /** Fixed, so the simulator can be reached with one `adb forward`. */
         const val PORT = 8791
         const val OPEN_MS = 15 * 60_000L
+        /** The first time there is a form to fill in at Strava as well. */
+        const val FIRST_MS = 30 * 60_000L
         private const val MAX_WRONG = 20
         /** No 0/o or 1/l: it may be typed from across the room. */
         private const val ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
