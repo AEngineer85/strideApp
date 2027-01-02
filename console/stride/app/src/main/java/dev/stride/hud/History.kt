@@ -57,6 +57,8 @@ class History(context: Context) {
         val elapsed: Double,
         val distance: Double,
         val calories: Double,
+        /** Total ascent, uphill only. Walks recorded before [descentM] existed
+         *  hold the net rise here instead, which can be lower or negative. */
         val climbM: Double,
         val avgSpeed: Double,
         val maxSpeed: Double,
@@ -66,6 +68,8 @@ class History(context: Context) {
         val plan: String,
         val pendingBoot: Int = -1,
         val pendingStartMs: Long = 0L,
+        /** Total descent, a positive number. Zero on walks from before it was kept. */
+        val descentM: Double = 0.0,
     ) {
         fun json(): JSONObject = JSONObject()
             .put("who", who)
@@ -74,6 +78,7 @@ class History(context: Context) {
             .put("distance", Math.round(distance))
             .put("calories", Math.round(calories))
             .put("climbM", Math.round(climbM))
+            .put("descentM", Math.round(descentM))
             .put("avgSpeed", round1(avgSpeed))
             .put("maxSpeed", round1(maxSpeed))
             .put("maxIncline", round1(maxIncline))
@@ -112,6 +117,7 @@ class History(context: Context) {
                 plan = o.optString("plan"),
                 pendingBoot = o.optInt("pendingBoot", -1),
                 pendingStartMs = o.optLong("pendingStartMs"),
+                descentM = o.optDouble("descentM", 0.0),
             )
         }
     }

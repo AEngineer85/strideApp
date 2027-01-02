@@ -101,6 +101,10 @@ data class Snapshot(
     val maxSpeed: Double,
     val avgIncline: Double,
     val maxIncline: Double,
+    /** Total ascent and total descent so far, metres, both positive. See
+     *  [ElevationMeter]. */
+    val climbM: Double = 0.0,
+    val descentM: Double = 0.0,
     /** Averaged over the frames that had a reading, not over the walk — a
      *  strap that connected late or dropped out must not drag the number
      *  towards zero. Both are 0 when nothing ever read. */
@@ -272,6 +276,8 @@ data class Snapshot(
         append("\"maxSpeed\":${"%.1f".format(maxSpeed)},")
         append("\"avgIncline\":${"%.1f".format(avgIncline)},")
         append("\"maxIncline\":${"%.1f".format(maxIncline)},")
+        append("\"climbM\":${"%.1f".format(climbM)},")
+        append("\"descentM\":${"%.1f".format(descentM)},")
         append("\"avgPulse\":$avgPulse,")
         append("\"maxPulse\":$maxPulse,")
         append("\"hrMax\":$hrMax,")
