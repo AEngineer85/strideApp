@@ -1,5 +1,6 @@
 package dev.stride.hud
 
+import android.app.PendingIntent
 import android.content.Context
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
@@ -9,8 +10,15 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.util.Log
 
+/** The board as the rest of the app holds it. The simulator build has its own. */
+typealias BoardDevice = UsbDevice
+
 /**
  * USB transport to the brainboard.
+ *
+ * Compiled into the debug and release builds only. The simulator build takes
+ * its own class of this name from src/sim, so it holds no code that can open
+ * a real board.
  *
  * A Gen 6 board (FitPro 1, PID 2) is request/response: write a frame to the OUT
  * endpoint, then read the reply from IN, and it never speaks unprompted — that
@@ -51,6 +59,10 @@ class FitProConnection(private val context: Context) {
     fun hasPermission(device: UsbDevice): Boolean {
         val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
         return manager.hasPermission(device)
+    }
+
+    fun requestPermission(device: UsbDevice, reply: PendingIntent) {
+        (context.getSystemService(Context.USB_SERVICE) as UsbManager).requestPermission(device, reply)
     }
 
     /** Claim interface 0 and locate the interrupt endpoints. */

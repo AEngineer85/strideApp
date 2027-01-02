@@ -615,4 +615,30 @@ class CoachTest {
             assertEquals("cooldown", again?.kind)
         }
     }
+
+    /** Twenty minutes of two minutes at 12 km/h, then three at 5. */
+    private fun intervalRun(interval: Intervals.View?): List<Coach.Moment> {
+        var nowMs = 10_000L
+        val coach = Coach { nowMs }
+        coach.config = Coach.Config(talk = Coach.TALK_CHATTY)
+        coach.observe(baseSnap(session = Session.WELCOME))
+        return (0..1200).mapNotNull { sec ->
+            nowMs += 1000L
+            val hard = sec % 300 < 120
+            coach.observe(baseSnap(speed = if (hard) 12.0 else 5.0, elapsed = sec.toDouble(),
+                distance = sec * 2.0, pulse = if (hard) 150 else 84,
+                plan = if (interval == null) "" else Intervals.NAME).copy(interval = interval))
+        }
+    }
+
+    @Test
+    fun `nobody is told to speed up while resting between intervals`() {
+        val nagging = setOf("pace_drop", "zone_low")
+        assertEquals("the same pace without intervals is nagged", nagging,
+            intervalRun(null).map { it.kind }.filter { it in nagging }.toSet())
+        val said = intervalRun(Intervals.View(Intervals.REST, 5.0, 0.0, 1, 10.0, true))
+        assertFalse(said.joinToString { it.line }, said.any { it.kind in nagging })
+        assertTrue("still says hello", said.any { it.kind == "opening" })
+        assertFalse("no length to read out", said.any { it.line.contains("Intervals, ") })
+    }
 }

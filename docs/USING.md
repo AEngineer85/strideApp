@@ -11,10 +11,45 @@ Everything here is on the treadmill's own screen.
 | | |
 |---|---|
 | **Manual** | You set the speed and incline. It opens with a warm-up; press SKIP to go straight in. The screen counts 400 m laps. |
+| **Intervals** | Switch between two settings, rest and interval, by pressing a button. [How it works](#intervals). |
 | **Guided** | STRIDE moves the incline and suggests a pace. Choose Steady, Rolling hills, Pyramid or The long climb, for 5 to 45 minutes, or OPEN to keep going until you stop. |
 | **My routes** | Real hills, from a run you've recorded or one somebody shared. [How to add one](#routes). |
 
 Guest workouts get a summary and aren't recorded.
+
+### Set a target
+
+For a manual run that ends by itself, press **SET A TARGET** instead of choosing a workout. Pick a time, a distance or a time of day, then press **BEGIN**. **The belt starts moving straight away.**
+
+A time or distance counts from the end of your warm-up. When you reach it, **your cool-down starts by itself**. The screen warns you first. Press **RESUME** to keep going, or **STOP** to stop now.
+
+### Timed intervals
+
+**The belt changes speed by itself in these, at every phase.** Try a new one on an empty belt first.
+
+Press **TIMED INTERVALS**, pick a workout and look through its phases. **BEGIN** starts it, and it starts with the first phase instead of a warm-up, so make that one easy.
+
+To change one, press **EDIT**. To build your own, start a new one or **COPY** one that's there. You can name each phase, set its time, speed and incline, and repeat a group for as many rounds as you like.
+
+While it runs, the screen shows the next speed and warns you for the last 10 seconds of each phase. **NEXT PHASE** moves on early. If you change the speed yourself, it stays until the next phase. If you take it down to a stop, the workout pauses.
+
+## Intervals
+
+![The interval workout in Original](screenshots/intervals.webp)
+
+There are two sections, **Rest** and **Interval**. Each has a speed, an incline and a button.
+
+1. Set the speed and incline in each section, with the slider or the **−** and **+**. This doesn't move anything.
+2. Press a section's button. **The belt and deck go to that section's settings.**
+3. Press the other one to switch. There's no timer: you decide how long each lasts.
+
+- It opens with a warm-up. Pressing either section ends the warm-up and goes there.
+- If you change the section you're in, its button turns to **UPDATE**. Nothing happens until you press it.
+- The belt gains 1 km/h a second and loses 2, so 5 to 12 km/h takes about 7 seconds. The deck moves at the pace in **Settings → Treadmill → Incline changes**.
+- **PAUSE** turns both buttons off. **RESUME** takes you back to the section you were in.
+- The chart at the bottom shows your speed and incline so far, with intervals shaded.
+
+STRIDE remembers the last settings each person used. It doesn't keep a guest's.
 
 ## Routes
 
@@ -43,6 +78,12 @@ Or pick one from the [community routes](https://theidea.works/stride/routes/comm
 
 The deck follows the route and you set the speed. Hills steeper than 12% up or 3% down are eased, because that's past what most treadmills can tilt.
 
+### Race your best
+
+Finish a route once and STRIDE remembers your time. Run it again and the screen shows how far ahead or behind you are, such as **12 s ahead of best**. One way and there-and-back each have their own best.
+
+### Take a route off
+
 To take a route off, go to **ADD OR REMOVE** and press **REMOVE** twice. The code still works if you want it back.
 
 Your GPS track never leaves your browser. The website keeps the route's name, its hills, and the city if you add one. A route you don't share is deleted from the website after 30 days, and stays on any treadmill that already has it.
@@ -61,6 +102,12 @@ Your GPS track never leaves your browser. The website keeps the route's name, it
 The summary shows your time, distance, calories and climb. Climb counts uphill only, so coming back down doesn't take it away. If you wore a heart rate strap you'll also see your average and peak, and your time in each zone.
 
 ![A summary with heart rate zones](screenshots/summary.webp)
+
+Press **DETAILS** for your splits, a graph of your heart rate and speed, how quickly your heart rate recovered, and an estimate of your VO2 max. The estimate needs your age and your resting heart rate, which you add in **Settings → Who works out**.
+
+### History
+
+Tap your name, then **HISTORY**. You'll see your past workouts, your distance each week, and your totals. Tap a workout to open it. Guests don't have one.
 
 ## Settings
 
