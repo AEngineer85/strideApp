@@ -78,6 +78,24 @@ Once they're set, your zone appears beside your heart rate, such as "Z4 Hard", d
 
 ![Who works out](screenshots/settings-people.webp)
 
+### Strava
+
+Each person can send their workouts to their own Strava account.
+
+**Once for the treadmill.** Someone with a Strava subscription makes a Strava app:
+
+1. In **Settings → Who works out**, tap your name, then **LINK STRAVA**. Scan the code with a phone on the same wifi.
+2. The phone shows what to enter at [strava.com/settings/api](https://www.strava.com/settings/api), including the Authorization Callback Domain. That is the treadmill's own address, such as `192.168.1.50`.
+3. Copy the Client ID and Client Secret from Strava into the phone page and press **Save**. Don't share the secret.
+
+**For each person.** Tap their name, press **LINK STRAVA**, scan the code with their phone and press **Connect with Strava**. Leave the box about uploading ticked. The treadmill's screen changes to **Linked** by itself.
+
+To link anyone besides the person who made the app, that person first raises its limit at [strava.com/settings/api](https://www.strava.com/settings/api). It can go up to 10 people.
+
+If Strava says the redirect address is invalid, the treadmill's address has probably changed. Open that line on the phone page for two ways round it. Accounts already linked keep working.
+
+**UNLINK** stops sending and removes STRIDE's access. Workouts already on Strava stay there.
+
 ### Heart rate
 
 Press SCAN and pick your chest strap. Any strap that uses the standard Bluetooth heart rate service works, including Polar, Garmin, Wahoo and Coospo.
