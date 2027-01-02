@@ -283,6 +283,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;
    is the empty state's, and it used to stay on live readings because only the
    text was swapped, never the class. */
 .tele .hr.live .k{color:var(--dim)}
+/* Wider than its neighbours, to hold the zone label. */
+.tele div.hr{flex:1.35;white-space:nowrap}
+.tele .ztag{font-size:17px;margin-left:11px;vertical-align:middle;position:relative;top:-3px}
 
 /* ---- control row ---------------------------------------------------------
    One row, pinned. It never reflows between screens, the leftmost key changes
@@ -1046,7 +1049,8 @@ window.render = function(raw){
   $('hrCell').classList.toggle('live', bpm > 0);
   const pulseEl = $('pulse');
   pulseEl.className = bpm > 0 ? 'v' : 'none';
-  pulseEl.innerHTML = bpm > 0 ? bpm + '<span class="u"> bpm</span>' : 'no reading';
+  pulseEl.innerHTML = bpm > 0 ? bpm + '<span class="u"> bpm</span><span class="ztag">' +
+    STRIDE.zoneHtml(bpm, s.session.hrZones) + '</span>' : 'no reading';
 
   $('fanLab').textContent = STRIDE.fanLabel(s.fan);
   $('leadLab').textContent = STRIDE.leadLabel(s.phase);
@@ -1159,7 +1163,7 @@ function renderSummary(s){
   $('sumCals').textContent  = nf(s.session.calories);
   $('sumAvg').textContent   = STRIDE.spd(s.session.avgSpeed);
   $('sumClimb').textContent = Math.round(s.session.climb);
-  const noHr = STRIDE.effort($('sumEffort'), s.session.avgPulse, s.session.maxPulse, s.session.zones);
+  const noHr = STRIDE.effort($('sumEffort'), s.session.avgPulse, s.session.maxPulse, s.session.zones, s.session.hrZones);
   $('sumNote').textContent  = !noHr ? '' : s.session.climb > 60
     ? 'That is a real hill’s worth of climbing.' : noHr;
 }

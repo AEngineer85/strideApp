@@ -139,6 +139,7 @@
     '.iv-stat span{display:block;font-size:13px;letter-spacing:.08em;color:var(--dim)}' +
     '.iv-stat b{display:inline-block;margin-top:6px;font-size:32px;line-height:42px;font-weight:var(--light)}' +
     '.iv-stat small{font-size:15px;margin-left:4px}' +
+    '.iv-zone{left:896px;top:158px;width:128px;text-align:center;font-size:15px}' +
     '.iv-sec{position:absolute;top:192px;width:510px;height:390px;padding:12px 22px 18px;border:2px solid var(--line);border-radius:var(--r);background:var(--panel)}' +
     '.iv-sec.on{border-color:var(--on)}' +
     '.iv-head{display:flex;justify-content:space-between;align-items:center;height:36px}' +
@@ -246,7 +247,7 @@
       '<div class="iv-at iv-end" data-iv="who" style="right:32px"></div>' +
       live('left', 'inc', 'Incline', 'inc', '%') + live('right', 'spd', 'Speed', 'spd', '') +
       '<div class="iv-stats">' + stat('elapsed', 'ELAPSED') + stat('dist', 'DISTANCE', '') + stat('count', 'INTERVALS') +
-      stat('climb', 'CLIMBED', '') + stat('cals', 'CALORIES', 'kcal') + stat('hr', 'HEART RATE', 'bpm') + '</div>' +
+      stat('climb', 'CLIMBED', '') + stat('cals', 'CALORIES', 'kcal') + stat('hr', 'HEART RATE', 'bpm') + '</div><div class="iv-at iv-zone" data-iv="zone"></div>' +
       section('rest', 24) + section('work', 746) +
       '<button class="iv-btn iv-mid" data-iv="lead" style="top:192px;height:136px"></button>' +
       '<button class="iv-btn iv-mid" data-iv="fan" style="top:342px;height:90px"></button>' +
@@ -407,6 +408,7 @@
     put(el.count, String(iv.count)); put(el.cals, STRIDE.nf(raw.calories || 0));
     put(el.climb, STRIDE.nf(Math.round((raw.climbM || 0) * (STRIDE.mi() ? 3.28084 : 1)))); put(el.climbU, STRIDE.mi() ? 'ft' : 'm');
     put(el.hr, raw.pulse ? String(raw.pulse) : '—');
+    STRIDE.zoneTag(el.zone, raw.pulse, raw.hrZones);
 
     put(el.lead, STRIDE.leadLabel(mode));
     cls(el.lead, 'iv-btn iv-mid' + (mode === 'paused' || mode === 'cooldown' ? ' on' : ''));
@@ -464,7 +466,7 @@
   /* ---- desktop demo: ?screen=live-intervals ---------------------------------
      A made-up treadmill behind the real screen, twelve minutes in. */
   function demo(q) {
-    var s = { speed: 2, incline: 0, distance: 0, elapsed: 0, calories: 0, pulse: 96, fan: 1, dmk: q.dmk === '1', who: 'Sam', climbM: 0,
+    var s = { speed: 2, incline: 0, distance: 0, elapsed: 0, calories: 0, pulse: 96, fan: 1, dmk: q.dmk === '1', who: 'Sam', climbM: 0, hrZones: [98, 116, 132, 146, 164],
               ramping: '', phaseLeft: 0, phaseTotal: 0, mode: 'running', boardOk: true, segments: 0, plan: 'Intervals',
               interval: { section: '', kph: 0, grade: 0, count: 0, secs: 0, held: false } };
     var iv = s.interval, B = global.Stride, goal = 2;

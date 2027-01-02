@@ -42,13 +42,39 @@ Added in [#1](https://github.com/AEngineer85/strideApp/pull/1). How to use it: [
 
 **Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. It has been opened beside the real simulator on a Mac, but nobody has confirmed yet that it follows a workout there.
 
+## Your own heart rate zones
+
+Added in [#5](https://github.com/AEngineer85/strideApp/pull/5).
+
+**What it does.** Each person can set their own five heart rate zones, and the zone they're in now is shown beside their heart rate. Before, zones were always estimated from age, and only appeared on the summary.
+
+**Setting them.** In **Settings > Who works out**, press a name and then EDIT ZONES. Zones can come from your age, from a maximum heart rate you've measured, or from limits you choose. You set where each zone starts, and it ends where the next one begins.
+
+**Where you see it.** All seven interfaces show it beside your heart rate during a workout, and beside your average and peak on the summary. The label reads "Z4 Hard", or just "Z4" where space is tight. Below zone 1 it reads "Below Z1", or "<Z1". Guests, and anyone without zones, see their heart rate with no label.
+
+**The coach.** What it says about working hard or taking it easy now follows your zones. It only ever suggests a pace.
+
+**What it saves.** Per person, in the console's own settings:
+
+| | |
+|---|---|
+| `zone_mode` | `age`, `max` or `own`. |
+| `hr_max` | The maximum heart rate you entered, in bpm, or 0. |
+| `own_zones` | The five heart rates your own zones start at. |
+
+**Good to know.** If you'd already set an age, your zones are the same as before until you change them. Changing your zones doesn't change workouts you've already done. This is general guidance, not medical advice.
+
+**Can it move the belt or the deck?** No.
+
+**Tested on.** Unit tests, and all seven interfaces and the zone editor in a desktop browser with made-up readings. Not yet in the simulator, with a real strap or on a treadmill.
+
 ## Interval workout
 
 Added in [#6](https://github.com/AEngineer85/strideApp/pull/6). How to use it is in [USING.md](USING.md#intervals).
 
 **What it does.** A workout with two settings, Rest and Interval. Each has its own speed and incline, and a button that takes the treadmill there. Moving a slider changes nothing on the treadmill; only the button does. There's no timer.
 
-**Where you see it.** **Intervals** is a choice beside Casual and Guided in all seven interfaces, and its screen takes on the look of the one you use. It shows speed, incline, time, distance, climb, calories, heart rate, how many intervals you've done, and a chart of speed and incline over the workout.
+**Where you see it.** **Intervals** is a choice beside Casual and Guided in all seven interfaces, and its screen takes on the look of the one you use. It shows speed, incline, time, distance, climb, calories, heart rate and its zone, how many intervals you've done, and a chart of speed and incline over the workout.
 
 **What it saves.** The workout is recorded like any other, with the name Intervals. Each person's last Rest and Interval settings are kept on the treadmill for next time. Guests' aren't. The number of intervals and where each one started aren't recorded yet.
 

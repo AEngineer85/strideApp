@@ -438,7 +438,7 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
             .put("avg_pulse", s.avgPulse)
             .put("max_pulse", s.maxPulse)
             .put("hr_max", s.hrMax)
-            .put("hr_zone", if (s.hrMax > 0 && s.pulse > 0) zoneOf(s.pulse.toDouble() / s.hrMax) else 0)
+            .put("hr_zone", HrZones.effort(s.pulse, s.hrMax, s.hrZones).let { if (it > 0.0) zoneOf(it) else 0 })
             .put("who", s.who)
             .put("plan", s.plan)
             .put("segment_label", s.segmentLabel)
@@ -830,13 +830,16 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
     }
 
     private fun checkZones(s: Snapshot, now: Long): Moment? {
-        if (s.pulse <= 0 || s.hrMax <= 0 || s.elapsed < HR_SETTLED_AFTER_S) {
+        val share = HrZones.effort(s.pulse, s.hrMax, s.hrZones)
+        if (share <= 0.0 || s.elapsed < HR_SETTLED_AFTER_S) {
             zoneLowSince = 0L
             zoneHighSince = 0L
             return null
         }
 
-        val share = s.pulse.toDouble() / s.hrMax
+        // A percentage of maximum is only true of zones that came from one.
+        val own = s.hrZones.isNotEmpty() && s.hrZones != HrZones.fromMax(s.hrMax)
+        val level = if (own) "zone ${zoneOf(share)}" else "${(share * 100).roundToInt()}% max"
         val running = isRunning(s)
         val ceil = if (running) RUN_ZONE_CEIL else WALK_ZONE_CEIL
         val holdMs = if (running) ZONE_HOLD_RUN_MS else ZONE_HOLD_WALK_MS
@@ -858,10 +861,10 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
                     voiceLine(
                         supportive = "${s.pulse} bpm sustained on flat ground — lengthen your breath, or trim to ${fmtSpeed(suggest)} if you want headroom.",
                         drill = "${s.pulse} bpm redline. Control the breathing or drop to ${fmtSpeed(suggest)}.",
-                        data = "${s.pulse} bpm (${(share * 100).roundToInt()}% max) for ${holdMs / 1000}s. ${fmtSpeed(suggest)} will pull it back.",
+                        data = "${s.pulse} bpm ($level) for ${holdMs / 1000}s. ${fmtSpeed(suggest)} will pull it back.",
                         zen = "${s.pulse} beats. Drop the shoulders, exhale longer — ${fmtSpeed(suggest)} is there if you want it.",
                     ),
-                    "sustained high HR ${s.pulse} bpm (${(share * 100).roundToInt()}% max)",
+                    "sustained high HR ${s.pulse} bpm ($level)",
                     priority = 1,
                 )
             }
@@ -877,10 +880,10 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
                     voiceLine(
                         supportive = "Sitting easy at ${s.pulse} bpm — nudge to ${fmtSpeed(suggest)} if you want aerobic work.",
                         drill = "HR at ${s.pulse}. Too easy — push up to ${fmtSpeed(suggest)}.",
-                        data = "${s.pulse} bpm (${(share * 100).roundToInt()}% max, below Z2). Try ${fmtSpeed(suggest)}.",
+                        data = "${s.pulse} bpm ($level, below Z2). Try ${fmtSpeed(suggest)}.",
                         zen = "Easy effort at ${s.pulse} beats. Add a touch of pace to ${fmtSpeed(suggest)} if it feels right.",
                     ),
-                    "low HR ${s.pulse} bpm (${(share * 100).roundToInt()}% max)",
+                    "low HR ${s.pulse} bpm ($level)",
                     priority = 1,
                 )
             }
