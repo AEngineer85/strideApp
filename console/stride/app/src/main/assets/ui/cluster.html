@@ -90,7 +90,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .ch{position:absolute;top:25px;font-size:14px;letter-spacing:.22em}
 .ch.clock{top:24px;left:34px;font-size:17px;letter-spacing:.08em;color:var(--dim)}
 .ch.mode{left:150px;letter-spacing:.26em;color:var(--accent)}
-.ch.mid{left:0;width:1280px;text-align:center;color:var(--soft)}
+.ch.mid{left:490px;width:300px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
 .ch.who{right:34px;color:var(--dim)}
 
 /* ---- heart rate, on every screen ------------------------------------------
@@ -705,6 +705,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 <script src="stride-alarm.js"></script>
 <script src="stride-best.js"></script>
 <script src="stride-target.js"></script>
+<script src="stride-hiit.js"></script>
 <script>
 const standalone = STRIDE.stub();
 

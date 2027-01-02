@@ -211,6 +211,8 @@ data class Snapshot(
      *  of it in seconds or metres. See [RunTarget]. */
     val target: String = "",
     val targetLeft: Double = 0.0,
+    /** A timed interval workout in progress, or null. See [HiitRun]. */
+    val hiit: Timed? = null,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -251,6 +253,9 @@ data class Snapshot(
      * raw into this object produces JSON the HUD cannot parse — a blank screen
      * for the rest of the walk, from one apostrophe.
      */
+    /** Seconds [left] in this phase, then what comes [next], blank for nothing. */
+    data class Timed(val left: Double, val next: String, val nextKph: Double)
+
     private fun esc(s: String): String = buildString(s.length) {
         for (c in s) when {
             c == '"' -> append("\\\"")
@@ -285,6 +290,7 @@ data class Snapshot(
         append("\"boardMode\":$boardMode,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
+        append("\"hiit\":${hiit?.let { "{\"left\":${Math.round(it.left)},\"next\":\"${esc(it.next)}\",\"kph\":${Math.round(it.nextKph * 1000) / 1000.0}}" } ?: "null"},")
         append("\"target\":\"$target\",\"targetLeft\":${Math.round(targetLeft)},")
         append("\"routeBestDelta\":${routeBestDelta?.let { Math.round(it) } ?: "null"},")
         append("\"runawayKph\":${"%.1f".format(runawayKph)},")

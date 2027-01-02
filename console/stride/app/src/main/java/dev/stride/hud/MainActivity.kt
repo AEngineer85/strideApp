@@ -234,6 +234,11 @@ class MainActivity : Activity() {
 
         /** How briskly a ramp winds the belt up. */
         const val RAMP_KPH_PER_SEC = 1.0
+        /** [rampReason] while the belt is on its way to a timed phase's speed. */
+        const val RAMP_HIIT = "phase"
+        /** A timed workout ending within this of the warm-up speed has already
+         *  cooled down. The gentlest preset ends at 4.0 km/h. */
+        const val HIIT_EASY_KPH = 3.0
 
         /**
          * How briskly the belt is allowed to wind *down* to a standstill.
@@ -566,7 +571,7 @@ class MainActivity : Activity() {
      *  towards. Zero for either means no ramp is in progress. */
     @Volatile private var pausedKph = 0.0
     @Volatile private var rampTo = 0.0
-    /** "warmup", "resuming" or "cooldown" while a ramp is in flight. */
+    /** "warmup", "resuming", "cooldown" or [RAMP_HIIT] while a ramp is in flight. */
     @Volatile private var rampReason = ""
 
     /** Deadline for a timed phase (warm-up / cool-down), on the elapsedRealtime clock. */
@@ -646,6 +651,13 @@ class MainActivity : Activity() {
     /** Moving seconds and metres when the warm-up ended, NaN until it has. */
     private var targetBaseSec = Double.NaN
     private var targetBaseM = Double.NaN
+
+    /* A timed interval workout. See [Hiit] and [HiitRun]. */
+    private val hiitStore by lazy { Hiit.Store(java.io.File(filesDir, "hiit.json")) }
+    @Volatile private var hiit: HiitRun? = null
+    /** Held to ask for a phase's speed, to take a step towards one, and to take
+     *  a press on the speed, so that a press is never overtaken by the phase. */
+    private val rampLock = Any()
 
     private fun setTarget(t: RunTarget?) {
         targetBaseSec = Double.NaN
@@ -1041,6 +1053,66 @@ class MainActivity : Activity() {
             repaint()
         }
 
+        /** Every timed workout on this console, presets first. */
+        @JavascriptInterface fun hiitList(): String = hiitStore.json()
+
+        /** Add or replace one: `{"ok":true,"id":…}`, or why not in `error`. */
+        @JavascriptInterface fun hiitSave(json: String): String {
+            val r = try { Hiit.parse(JSONObject(json)) } catch (e: Exception) { Hiit.Result.Bad("not readable") }
+            return when (r) {
+                is Hiit.Result.Bad -> JSONObject().put("ok", false).put("error", r.why)
+                is Hiit.Result.Ok -> JSONObject().put("ok", true).put("id", hiitStore.save(r.workout).id)
+            }.toString()
+        }
+
+        @JavascriptInterface fun hiitDelete(id: String) = hiitStore.delete(id)
+        @JavascriptInterface fun hiitRestore(id: String) = hiitStore.restore(id)
+
+        /**
+         * Start a timed interval workout. The belt changes speed by itself at
+         * every phase from here on: see [hiitTick].
+         */
+        @JavascriptInterface fun chooseHiit(id: String) {
+            if (session != Session.WELCOME || dmk || refuseStart()) return
+            val w = hiitStore.byId(id) ?: run {
+                Log.w(TAG, "no such timed workout: $id")
+                return
+            }
+            val steps = Hiit.expand(w, minKph, maxKph, minGrade, maxGrade)
+            if (steps.isEmpty()) return
+            clearPlan()
+            workout = WORKOUT
+            planName = w.name
+            // The same phases as ground, for the screen, the coach and the deck.
+            planSteps = steps.map { Plan.Step(startSec = it.startSec, endSec = it.endSec,
+                incline = it.grade, paceDelta = 0.0, label = it.label, note = "") }
+            inclineAuto = true
+            lastInclineMoveAt = 0L
+            resetSession()
+            prepareCoachForSession()
+            targetKph = 0.0
+            targetGrade = 0.0
+            rampTo = 0.0
+            phaseEndsAt = 0L
+            pendingWrite = mapOf(
+                FitPro.Field.GRADE to 0.0,
+                FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble(),
+            )
+            hiit = HiitRun(steps)
+            activeSince = SystemClock.elapsedRealtime()
+            session = Session.ACTIVE
+            Log.i(TAG, "timed workout: ${w.name}, ${steps.size} phases, ${w.totalSec / 60} min, " +
+                    "limited to $minKph..$maxKph km/h, $minGrade..$maxGrade%")
+            pushPlan()
+            repaint()
+        }
+
+        /** Move on to the next phase now. On the last one, end the workout. */
+        @JavascriptInterface fun hiitNext() {
+            if (session != Session.ACTIVE || dmk || stopping) return
+            hiit?.skip(elapsedSec() - planHeldSec)
+        }
+
         /**
          * Start a guided walk.
          *
@@ -1061,6 +1133,8 @@ class MainActivity : Activity() {
                 Log.w(TAG, "no such template: $templateId")
                 return
             }
+            setTarget(null)
+            hiit = null
             planLoops = minutes <= 0
             planLap = 1
             planElapsed = 0.0
@@ -1150,6 +1224,8 @@ class MainActivity : Activity() {
             }
             val r = if (loop) found.outAndBack() else found
 
+            setTarget(null)
+            hiit = null
             raceRoute(if (loop) "$id:loop" else id, r.distanceM)
             route = r
             planLoops = false
@@ -1301,6 +1377,9 @@ class MainActivity : Activity() {
             rampReason = "resuming"
             pendingWrite = if (stillRunning) null
                 else mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
+            // No pace to come back to means the safety key was pulled. That
+            // resumes at the warm-up speed, and keeps it until the next phase.
+            if (pausedKph > 0.0) hiit?.resumed() else hiit?.byHand()
             Log.i(TAG, "resuming — ramping back to ${"%.1f".format(rampTo)} km/h")
             repaint()
         }
@@ -1391,20 +1470,26 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun speed(delta: Double) {
             if (!Session.isMoving(session) || dmk) return
-            rampTo = 0.0; rampReason = ""   // manual control abandons the ramp
-            // In miles mode step from the shown 0.1 mph value so taps never skip.
-            var next = if (cfg.metric()) targetKph + delta
-                       else (quantise(targetKph / KM_PER_MI, 0.1) + quantise(delta / KM_PER_MI, 0.1)) * KM_PER_MI
-            // Below the machine's minimum there is no "slow", only stopped —
-            // so stepping down out of the bottom of the range means stop, and
-            // stepping up out of zero jumps straight to the minimum.
-            // Not while cooling down: that ends in a stop of its own.
-            next = if (next < minKph) {
-                if (delta > 0 || session == Session.COOLDOWN) minKph else 0.0
-            } else next
-            targetKph = next.coerceIn(0.0, maxKph)
-            cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-            pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            synchronized(rampLock) {
+                hiit?.byHand()
+                rampTo = 0.0; rampReason = ""   // manual control abandons the ramp
+                // In miles mode step from the shown 0.1 mph value so taps never skip.
+                var next = if (cfg.metric()) targetKph + delta
+                           else (quantise(targetKph / KM_PER_MI, 0.1) + quantise(delta / KM_PER_MI, 0.1)) * KM_PER_MI
+                // Below the machine's minimum there is no "slow", only stopped —
+                // so stepping down out of the bottom of the range means stop, and
+                // stepping up out of zero jumps straight to the minimum.
+                // Not while cooling down: that ends in a stop of its own.
+                next = if (next < minKph) {
+                    if (delta > 0 || session == Session.COOLDOWN) minKph else 0.0
+                } else next
+                // Left at a standstill, a timed workout would start the belt again
+                // at its next phase. Paused, it waits for RESUME.
+                if (next == 0.0 && hiit?.done == false) { pause(); return }
+                targetKph = next.coerceIn(0.0, maxKph)
+                cool?.adopt(targetKph, SystemClock.elapsedRealtime())
+                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            }
         }
 
         /**
@@ -1420,10 +1505,14 @@ class MainActivity : Activity() {
          */
         @JavascriptInterface fun setSpeed(kph: Double) {
             if (!Session.isMoving(session) || dmk) return
-            rampTo = 0.0; rampReason = ""   // as with any manual change
-            targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
-            cool?.adopt(targetKph, SystemClock.elapsedRealtime())
-            pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            if (kph < minKph && hiit?.done == false) { pause(); return }
+            synchronized(rampLock) {
+                hiit?.byHand()
+                rampTo = 0.0; rampReason = ""   // as with any manual change
+                targetKph = if (kph < minKph) 0.0 else kph.coerceIn(0.0, maxKph)
+                cool?.adopt(targetKph, SystemClock.elapsedRealtime())
+                pendingWrite = mapOf(FitPro.Field.KPH to targetKph)
+            }
             Log.i(TAG, "pace: took the suggestion, ${"%.1f".format(targetKph)} km/h")
         }
 
@@ -2711,6 +2800,7 @@ class MainActivity : Activity() {
         route = null
         raceRoute("", 0.0)
         setTarget(null)
+        hiit = null
         planName = ""
         planSteps = emptyList()
         stepIndex = -1
@@ -2816,6 +2906,48 @@ class MainActivity : Activity() {
         if (!beginCoolDown()) return
         Log.i(TAG, "target reached: ${t.describe(cfg.metric())}")
         runTarget = null
+    }
+
+    /**
+     * Run a timed interval workout: **this changes the belt speed by itself.**
+     *
+     * It only ever sets [rampTo], so every change is as gradual as coming back
+     * from a pause, goes through [rampStep], and gives way to PAUSE, STOP, COOL
+     * DOWN, the safety key and the speed buttons as that does. The speeds were
+     * limited to the board's range when the workout started, and are again here.
+     */
+    private fun hiitTick(elapsed: Double) {
+        val run = hiit ?: return
+        if (session != Session.ACTIVE || stopping || dmk || run.done) return
+        val was = run.index
+        // Taken to a standstill on the treadmill's own keys. The next phase
+        // must not start the belt again by itself.
+        if (stepIndex >= 0 && targetKph < minKph && rampTo <= 0.0) { bridge.pause(); return }
+        synchronized(rampLock) {
+            // Asked again inside the lock: a press may have just landed.
+            if (session == Session.ACTIVE && !stopping) run.tick(elapsed) {
+                quantiseKph(it).coerceAtMost(maxKph).coerceAtLeast(minKph)
+            }?.let {
+                rampReason = RAMP_HIIT
+                rampTo = it
+            }
+        }
+        if (run.index != was || stepIndex < 0) {
+            stepIndex = run.index
+            inclineAuto = true
+            Log.i(TAG, "timed: phase ${run.index + 1}/${run.steps.size} — ${run.step.label}, " +
+                    "${"%.1f".format(run.step.kph)} km/h, ${"%.1f".format(run.step.grade)}%")
+        }
+        planElapsed = run.clock(elapsed).coerceAtMost(run.steps.last().endSec)
+        if (run.done) {
+            Log.i(TAG, "timed: every phase done")
+            inclineAuto = false
+            // Most end with a cool-down of their own. One that ends at speed
+            // gets the console's, rather than a stop from a run.
+            if (targetKph <= coolFloorKph() + HIIT_EASY_KPH || !beginCoolDown()) requestFinish()
+            return
+        }
+        driveIncline(run.step.gradeAt(run.clock(elapsed)))
     }
 
     private fun planTick(elapsed: Double) {
@@ -2947,7 +3079,8 @@ class MainActivity : Activity() {
         phaseEndsAt = if (warmupLeft > 0L) SystemClock.elapsedRealtime() + warmupLeft else 0L
         rampTo = coolFromKph
         rampReason = "resuming"
-        inclineAuto = planSteps.isNotEmpty()
+        inclineAuto = planSteps.isNotEmpty() && hiit?.done != true
+        hiit?.resumed()
         // The closing line may already be written. It would describe a workout
         // that has since carried on.
         summaryLine = ""
@@ -3933,7 +4066,15 @@ class MainActivity : Activity() {
      * this treadmill has no "slow", only stopped — and from there it climbs at
      * a walking-pace-per-second until it reaches where you left off.
      */
-    private fun rampStep(): Map<FitPro.Field, Double>? {
+    private fun rampStep(): Map<FitPro.Field, Double>? = synchronized(rampLock) { rampStepLocked() }
+
+    private fun rampStepLocked(): Map<FitPro.Field, Double>? {
+        // A phase's speed is for the workout only, never a cool-down.
+        if (rampReason == RAMP_HIIT && session != Session.ACTIVE) {
+            rampTo = 0.0
+            rampReason = ""
+            return null
+        }
         val goal = rampTo
         if (goal <= 0.0 || !Session.isMoving(session) || dmk) return null
 
@@ -4136,7 +4277,11 @@ class MainActivity : Activity() {
             if (coolLevel) moveDeck(0.0)
         } else if (Session.isMoving(session)) {
             // A route is ground, not a timetable — see routeTick.
-            if (route != null) routeTick(sessionDistance) else planTick(elapsedNow - planHeldSec)
+            when {
+                hiit != null -> hiitTick(elapsedNow - planHeldSec)
+                route != null -> routeTick(sessionDistance)
+                else -> planTick(elapsedNow - planHeldSec)
+            }
             targetTick()
         }
         val step = currentStep()
@@ -4178,6 +4323,9 @@ class MainActivity : Activity() {
                        else emptyList(),
             achievements = earned,
             routeBestDelta = if (session == Session.ACTIVE) routeBestDelta else null,
+            hiit = hiit?.takeIf { !it.done }?.let {
+                Snapshot.Timed(it.left(elapsedNow - planHeldSec), it.next?.label ?: "", it.next?.kph ?: 0.0)
+            },
             target = runTarget?.kind?.id ?: "",
             targetLeft = runTarget?.left(targetSec(), targetM(), System.currentTimeMillis()) ?: 0.0,
             who = walker,

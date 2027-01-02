@@ -1501,7 +1501,7 @@ function fanLabel(n) { return n === 4 ? 'AUTO' : n ? n + ' OF 3' : 'OFF'; }
    one carrying its own copy of the stub.
    =========================================================================== */
 
-var BRIDGE = ['choose', 'chooseTarget', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
+var BRIDGE = ['choose', 'chooseTarget', 'chooseHiit', 'hiitNext', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
               'setSpeed',
               'resume', 'coolDown', 'end', 'home', 'speed', 'incline', 'fan', 'setFan',
               'setWalker', 'ackDmk', 'hushCoach', 'dim', 'setUi', 'wakeBoard', 'askForBoard'];
@@ -1609,6 +1609,33 @@ function stub() {
     return JSON.stringify({ v: 1, bucket: 10, samples: S, splitsMi: mi, splitsKm: km, recovery: rec, runSec: runSec,
       zoneSecs: [60, 180, 420, 1010, 640, 150], vo2max: 44.6, vo2why: '' });
   };
+  /* Timed workouts, kept until the page is reloaded. A short form of what
+     Hiit.kt ships with. */
+  function preset(id, name, rounds, phases, cool) {
+    return { id: 'preset-' + id, name: name, preset: id, items: [
+      { type: 'phase', name: 'Warm-up', sec: 300, kph: 5.23, grade: 0 },
+      { type: 'group', name: 'Intervals', rounds: rounds, phases: phases.map(function (p) {
+        return { type: 'phase', name: p[0], sec: p[1], kph: p[2], grade: p[3] }; }) }, cool ] };
+  }
+  var ramp = { type: 'phase', name: 'Cool-down', sec: 240, kph: 5.633, grade: 0, end_kph: 4.023 };
+  function presets() {
+    return JSON.parse(JSON.stringify([
+      preset('beginner', 'Beginner', 6, [['Jog', 30, 8.047, 0], ['Walk', 90, 4.426, 0]], ramp),
+      preset('intermediate', 'Intermediate', 6, [['Sprint', 30, 11.265, 6], ['Walk', 120, 4.426, 0]],
+        { type: 'phase', name: 'Cool-down', sec: 300, kph: 4.828, grade: 3 }),
+      preset('advanced', 'Advanced', 6, [['Base', 120, 9.656, 0], ['Push', 120, 11.265, 0], ['Sprint', 120, 13.679, 0]], ramp)]));
+  }
+  var timed = presets();
+  function findTimed(id) { return timed.map(function (w) { return w.id; }).indexOf(id); }
+  s.hiitList = function () { return JSON.stringify(timed); };
+  s.hiitSave = function (json) {
+    var w = JSON.parse(json), i = findTimed(w.id);
+    if (i < 0) { w.id = 'w' + Date.now(); w.preset = null; timed.push(w); } else timed[i] = w;
+    return JSON.stringify({ ok: true, id: w.id });
+  };
+  s.hiitDelete = function (id) { timed.splice(findTimed(id), 1); };
+  s.hiitRestore = function (id) { timed[findTimed(id)] = presets().filter(function (w) { return w.id === id; })[0]; };
+  s.boardLimits = function () { return '{"minKph":1.6,"maxKph":19.3,"minGrade":-3,"maxGrade":12}'; };
   s.lastRun = function () {
     return JSON.stringify({ walk: JSON.parse(s.history()).walks[0], detail: JSON.parse(s.runDetail()) });
   };
@@ -1918,6 +1945,8 @@ function demo(opts) {
       runawayKph: +q.runaway || 0,
       /* ?best=-12 is 12 seconds ahead of your best on a route. */
       /* ?target=time&to=95 is a run that cools down in 95 seconds. */
+      /* ?hiit=21 is a timed workout with 21 seconds left in the phase. */
+      hiit: q.hiit && phase === 'running' ? { left: +q.hiit, next: 'Walk', kph: 4.4 } : null,
       target: q.target || '', targetLeft: +q.to || 0,
       routeBestDelta: q.best && phase === 'running' ? +q.best : null,
       ramping: q.ramping || '', phaseLeft: phase === 'warmup' ? 161 : phase === 'cooldown' ? coolLeft : 0,
@@ -1933,7 +1962,7 @@ function demo(opts) {
       segment: guided ? idx : 0, segments: guided ? steps.length : 0,
       segmentLabel: guided ? step.label : '',
       segmentLeft: guided ? step.end - t : 0,
-      suggestPace: guided ? 5.6 : 0, inclineAuto: true,
+      suggestPace: guided && !q.hiit ? 5.6 : 0, inclineAuto: true,
       mode: phase
     });
   }

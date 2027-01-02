@@ -22,6 +22,16 @@ For a manual run that ends by itself, press **SET A TARGET** instead of choosing
 
 A time or distance counts from the end of your warm-up. When you reach it, **your cool-down starts by itself**. The screen warns you first. Press **RESUME** to keep going, or **STOP** to stop now.
 
+### Timed intervals
+
+**The belt changes speed by itself in these, at every phase.** Try a new one on an empty belt first.
+
+Press **TIMED INTERVALS**, pick a workout and look through its phases. **BEGIN** starts it, and it starts with the first phase instead of a warm-up, so make that one easy.
+
+To change one, press **EDIT**. To build your own, start a new one or **COPY** one that's there. You can name each phase, set its time, speed and incline, and repeat a group for as many rounds as you like.
+
+While it runs, the screen shows the next speed and warns you for the last 10 seconds of each phase. **NEXT PHASE** moves on early. If you change the speed yourself, it stays until the next phase. If you take it down to a stop, the workout pauses.
+
 ## Routes
 
 Run the hills from somewhere real. You need the treadmill on Wi-Fi to fetch a route. After that it stays on the treadmill and works without internet.

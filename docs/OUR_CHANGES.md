@@ -201,3 +201,29 @@ Added in [#12](https://github.com/AEngineer85/strideApp/pull/12). How to use it 
 **Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The screen was redrawn for the seven interfaces.
 
 **Tested on.** Unit tests for when a target is met, and all seven interfaces in a desktop browser. The step that starts the cool-down has only been compiled. Not yet on a treadmill: try it on an empty belt first.
+
+## Timed intervals
+
+Added in [#14](https://github.com/AEngineer85/strideApp/pull/14). How to use it is in [USING.md](USING.md#timed-intervals).
+
+**What it does.** Runs an interval workout for you, changing the belt speed and the incline at the start of every phase. Three are included, and you can build your own: name each phase, set its time, speed and incline, and repeat a group of them for as many rounds as you like. A phase can also change speed gradually from start to end.
+
+**Where you see it.** **TIMED INTERVALS**, on the screen where you choose Manual or Guided. During the workout you see the speed that's coming next, which turns into a warning for the last 10 seconds, and a **NEXT PHASE** button. All seven interfaces.
+
+**What it saves.** The workouts you build or edit, in `hiit.json` on the console. Everyone who uses the treadmill shares them.
+
+**Good to know.**
+
+- Speeds and inclines outside your treadmill's range are brought inside it.
+- Press SPEED and the belt keeps your speed until the next phase.
+- Take the speed down to a stop and the workout pauses, so the next phase can't start the belt again. Press RESUME to carry on.
+- After the safety key, RESUME starts at your warm-up speed and stays there until the next phase.
+- If the last phase is fast, the normal cool-down follows it. If it's slow, the belt stops.
+- A phase can last up to an hour, and a workout up to three.
+- The coach doesn't comment on your pace or on taking it easy during these, because the workout sets the speed.
+
+**Can it move the belt or the deck?** **Yes, both, without a button press.** The speed changes by about 1 km/h every second, and the deck at the rate in your settings. PAUSE, STOP, COOL DOWN and the safety key work throughout.
+
+**Where it came from.** The workouts, the editor and the three presets are from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp). Speed changes within a phase and skipping to the next one were first in [Scott-Ain's](https://github.com/Scott-Ain/strideApp). Theirs also has phases measured in distance and a faster deck, which this leaves out. The screens were redrawn for the seven interfaces.
+
+**Tested on.** Unit tests, all seven interfaces in a desktop browser, and the simulator's pretend belt: phases, PAUSE and RESUME partway through a change, NEXT PHASE, a speed press, taking the speed to a stop, the safety key, and finishing at speed. Not yet on a treadmill: try it on an empty belt first.

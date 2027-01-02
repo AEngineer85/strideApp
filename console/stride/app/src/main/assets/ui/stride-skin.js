@@ -237,7 +237,7 @@
       line = doc.createElement('div');
       /* Under the coach, PAUSED and every notice. */
       line.style.cssText = 'position:absolute;z-index:4;box-sizing:border-box;height:44px;line-height:42px;text-align:center;white-space:nowrap;' +
-        'pointer-events:none;border-radius:22px;font-size:20px;left:' + s[0] + 'px;top:' + s[1] + 'px;width:' + s[2] + 'px;' +
+        'overflow:hidden;text-overflow:ellipsis;padding:0 14px;pointer-events:none;border-radius:22px;font-size:20px;left:' + s[0] + 'px;top:' + s[1] + 'px;width:' + s[2] + 'px;' +
         'font-family:' + theme.vars.font + ';font-weight:' + theme.vars.bold + ';background:' + (ui === 'clay' ? '#f7f3e9' : theme.vars.panel) + ';border:1px solid ' + theme.vars.line;
       doc.body.appendChild(line);
     }
@@ -247,6 +247,29 @@
   }
   /* Where the accent is the same colour as `pace`, or too dark to read. */
   var GOOD = { ember: '#9fc98a', daylight: '#3f7350', clay: '#2f7a5c' };
+
+  /* Its partner on the other side: one button, for the same kind of use. */
+  var KEYS = { original: [1020, 78, 236], ember: [980, 92, 260], cluster: [306, 14, 176], daylight: [964, 246, 260],
+               pacer: [976, 292, 260], vista: [984, 334, 276], clay: [972, 236, 276] };
+  var live = null;
+
+  /** @param label  what the button says, or '' to take it down */
+  function liveKey(label, press) {
+    if (!live) {
+      if (!label) return;
+      dress();
+      var s = KEYS[ui] || KEYS.original, h = ui === 'cluster' || ui === 'original' ? 48 : 60;
+      live = doc.createElement('div');
+      live.className = 'sk';
+      live.style.cssText = 'z-index:4;overflow:visible;background:none;' + at(s[0], s[1], s[2], h);
+      live.innerHTML = key('', '', 0, 0, s[2], h);
+      doc.body.appendChild(live);
+      STRIDE.tap(live.firstChild, function () { live.press(); });
+    }
+    live.press = press;
+    live.classList.toggle('show', !!label);
+    if (live.firstChild.textContent !== label) live.firstChild.textContent = label;
+  }
 
   /* ---- a screen that closes itself ------------------------------------------
      For one opened from the setup steps. It goes as soon as the console moves
@@ -262,6 +285,7 @@
       },
       close: function () { if (root) { root.classList.remove('show'); root.innerHTML = ''; } },
       isOpen: function () { return !!root && root.classList.contains('show'); },
+      find: function (sel) { return root.querySelector(sel); },
       /** fn(element) for each tap on something matching [sel]. */
       on: function (sel, fn) {
         Array.prototype.forEach.call(root.querySelectorAll(sel), function (el) {
@@ -285,5 +309,5 @@
     return '<button class="sk-btn' + (more ? ' ' + more : '') + '" ' + attr + ' style="' + at(x, y, w, h) + '">' + label + '</button>';
   }
 
-  global.STRIDE_SKIN = { page: page, key: key, note: note, sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
+  global.STRIDE_SKIN = { page: page, key: key, note: note, liveKey: liveKey, sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
 })(window);

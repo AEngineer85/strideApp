@@ -79,9 +79,11 @@ docs/OUR_CHANGES.md says which features, and the files concerned say so too.
     The belt still moving alarm.
     Racing your best time on a route.
     Run targets.
+    Timed intervals: the workouts, editor and presets.
 
 Scott-Ain — https://github.com/Scott-Ain/strideApp
     Letting the belt run down before the alarm shows, by way of 1h8fulkat.
+    Gradual speed changes within a timed phase, and skipping to the next one.
 
 
 ================================================================================
