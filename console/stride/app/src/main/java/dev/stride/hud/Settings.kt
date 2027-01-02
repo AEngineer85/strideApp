@@ -146,6 +146,14 @@ class Settings(context: Context) {
          * Apple Health, and is never asked for on the console.
          */
         val weightKg: Double = 0.0,
+        /** Where this person's zones come from: [HrZones.FROM_AGE],
+         *  [HrZones.FROM_MAX] or [HrZones.OWN]. */
+        val zoneMode: String = HrZones.FROM_AGE,
+        /** A maximum they have measured, or 0. Used when [zoneMode] says so,
+         *  and kept when it does not, so switching back loses nothing. */
+        val hrMax: Int = 0,
+        /** Their own zone starts, or empty. Kept the same way. */
+        val ownZones: List<Int> = emptyList(),
     ) {
         fun json(): JSONObject = JSONObject()
             .put("id", id).put("name", name)
@@ -153,6 +161,9 @@ class Settings(context: Context) {
             .put("ha_person", haPerson)
             .put("age", age)
             .put("weight_kg", weightKg)
+            .put("zone_mode", zoneMode)
+            .put("hr_max", hrMax)
+            .put("own_zones", JSONArray(ownZones))
 
         /**
          * Maximum heart rate, or 0 if unknown.
@@ -161,7 +172,16 @@ class Settings(context: Context) {
          * above about 100 it is extrapolation, and a zone floor built on it
          * would be a number the console had made up.
          */
-        val maxPulse: Int get() = if (age in 13..100) 220 - age else 0
+        val maxPulse: Int get() = when {
+            zoneMode == HrZones.FROM_MAX && hrMax in HrZones.MAX_RANGE -> hrMax
+            age in 13..100 -> 220 - age
+            else -> 0
+        }
+
+        /** Where each of the five zones starts, or empty for no zones. */
+        val zones: List<Int> get() =
+            if (zoneMode == HrZones.OWN) HrZones.valid(ownZones) ?: emptyList()
+            else HrZones.fromMax(maxPulse)
     }
 
     /**
@@ -236,6 +256,11 @@ class Settings(context: Context) {
                     // is the same as declining to say — see Person.age.
                     age = o.optInt("age", 0),
                     weightKg = o.optDouble("weight_kg", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                    zoneMode = o.optString("zone_mode", HrZones.FROM_AGE),
+                    hrMax = o.optInt("hr_max", 0),
+                    ownZones = o.optJSONArray("own_zones")?.let { z ->
+                        (0 until z.length()).map { z.optInt(it) }
+                    } ?: emptyList(),
                 )
             }
         } catch (e: Exception) {

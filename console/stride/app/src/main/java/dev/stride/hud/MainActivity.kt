@@ -579,27 +579,6 @@ class MainActivity : Activity() {
         return if (secs > 1.0) sessionDistance / secs * 3.6 else 0.0
     }
 
-    /**
-     * Which zone a share of maximum heart rate falls in, 0-5.
-     *
-     * The usual five-zone split on percentage of maximum. Zone 0 is everything
-     * below 50%, which is standing about rather than a training zone, and is
-     * counted separately so it cannot inflate zone 1.
-     *
-     * Kept here rather than shared with Coach.zoneOf deliberately: that one
-     * answers "what should the coach call this effort right now" and returns
-     * 1-5 with no floor, because a coach saying "barely ticking over" about a
-     * 45% share is right. This one is dividing up a walk and needs the floor.
-     */
-    private fun zoneIndex(share: Double): Int = when {
-        share < 0.50 -> 0
-        share < 0.60 -> 1
-        share < 0.70 -> 2
-        share < 0.80 -> 3
-        share < 0.90 -> 4
-        else -> 5
-    }
-
     /** Pace at the moment of pausing, and the speed the resume ramp is climbing
      *  towards. Zero for either means no ramp is in progress. */
     @Volatile private var pausedKph = 0.0
@@ -646,8 +625,13 @@ class MainActivity : Activity() {
      */
     @Volatile private var walkerHrMax = 0
 
-    private fun refreshWalkerHrMax() {
-        walkerHrMax = cfg.person(walker)?.maxPulse ?: 0
+    /** Where the walker's zones start, or empty. Cached for the same reason. */
+    @Volatile private var walkerZones: List<Int> = emptyList()
+
+    private fun refreshWalkerZones() {
+        val p = cfg.person(walker)
+        walkerHrMax = p?.maxPulse ?: 0
+        walkerZones = p?.zones ?: emptyList()
     }
 
     // --- guided walk ---------------------------------------------------------
@@ -1427,7 +1411,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun setWalker(name: String) {
             walker = name
-            refreshWalkerHrMax()
+            refreshWalkerZones()
             Log.i(TAG, "walker: $name")
         }
 
@@ -1551,8 +1535,37 @@ class MainActivity : Activity() {
             })
             // The walker may be the person just edited, and the zones the coach
             // uses come off a cached copy.
-            refreshWalkerHrMax()
+            refreshWalkerZones()
             Log.i(TAG, "settings: age for $name -> ${if (clean > 0) "$clean" else "not given"}")
+            return cfg.json().toString()
+        }
+
+        /**
+         * Set where somebody's zones come from. [max] is their measured maximum
+         * and [starts] their own five starts, comma separated; each is stored
+         * only when it is the one [mode] uses, so the other is kept. Anything
+         * out of range changes nothing. See HrZones.
+         */
+        @JavascriptInterface fun setPersonZones(name: String, mode: String, max: Int, starts: String): String {
+            val own = HrZones.valid(starts.split(",").mapNotNull { it.trim().toIntOrNull() })
+            val ok = when (mode) {
+                HrZones.FROM_AGE -> true
+                HrZones.FROM_MAX -> max in HrZones.MAX_RANGE
+                HrZones.OWN -> own != null
+                else -> false
+            }
+            if (ok) {
+                cfg.savePeople(cfg.people().map {
+                    if (it.name != name) it
+                    else it.copy(
+                        zoneMode = mode,
+                        hrMax = if (mode == HrZones.FROM_MAX) max else it.hrMax,
+                        ownZones = if (mode == HrZones.OWN) own!! else it.ownZones,
+                    )
+                })
+                refreshWalkerZones()
+            }
+            Log.i(TAG, "settings: zones for $name from $mode${if (ok) "" else " refused"}")
             return cfg.json().toString()
         }
 
@@ -2030,7 +2043,7 @@ class MainActivity : Activity() {
                 if (it.id != personId) it
                 else it.copy(weightKg = weightKg ?: it.weightKg, age = age ?: it.age)
             })
-            refreshWalkerHrMax()
+            refreshWalkerZones()
             Log.i(TAG, "phone: profile for $personId (weight ${weightKg ?: "-"}, age ${age ?: "-"})")
         }
 
@@ -2965,7 +2978,7 @@ class MainActivity : Activity() {
 
         cfg.seedFromBuildConfig()
         walker = cfg.defaultWalker()
-        refreshWalkerHrMax()
+        refreshWalkerZones()
         applyBrightness()
         applyStrap()
         applyCoachSettings()
@@ -3972,13 +3985,14 @@ class MainActivity : Activity() {
                 if (pulse > maxPulse) maxPulse = pulse
                 pulseSum += pulse
                 pulseSamples++
-                if (walkerHrMax > 0) {
+                val zones = walkerZones
+                if (zones.isNotEmpty()) {
                     val nowMs = SystemClock.elapsedRealtime()
                     // Only credit time we were actually reading through. A gap
                     // longer than a couple of polls is a strap dropout, and the
                     // seconds inside it belong to no zone.
                     if (lastZoneAt > 0L && nowMs - lastZoneAt < ZONE_MAX_GAP_MS) {
-                        val z = zoneIndex(pulse.toDouble() / walkerHrMax)
+                        val z = HrZones.zoneOf(pulse, zones)
                         zoneSecs[z] += (nowMs - lastZoneAt) / 1000.0
                     }
                     lastZoneAt = nowMs
@@ -4031,7 +4045,8 @@ class MainActivity : Activity() {
             avgPulse = if (pulseSamples > 0) (pulseSum / pulseSamples).toInt() else 0,
             maxPulse = maxPulse,
             hrMax = walkerHrMax,
-            zoneSecs = if (walkerHrMax > 0) zoneSecs.map { Math.round(it).toInt() }
+            hrZones = walkerZones,
+            zoneSecs = if (walkerZones.isNotEmpty()) zoneSecs.map { Math.round(it).toInt() }
                        else emptyList(),
             achievements = earned,
             who = walker,
