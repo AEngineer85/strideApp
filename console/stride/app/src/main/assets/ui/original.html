@@ -295,13 +295,13 @@ button.pulse{animation:pulse .9s ease-out 2}
 .summary .sub{margin-top:12px;font-size:20px;color:var(--ink-dim);letter-spacing:.14em;text-transform:uppercase}
 .cards{margin-top:52px;display:flex;justify-content:center}
 .card{
-  /* Six of these have to fit 1280px with room to breathe at both ends. */
-  flex:none;width:178px;margin:0 8px;padding:26px 0;
+  /* Seven of these have to fit 1280px with room to breathe at both ends. */
+  flex:none;width:156px;margin:0 8px;padding:26px 0;
   background:linear-gradient(180deg,rgba(30,60,116,.55),rgba(12,26,62,.62));border:1.5px solid #34629c;box-shadow:inset 0 0 26px rgba(80,170,255,.10);border-radius:14px;
   display:flex;flex-direction:column;align-items:center;
 }
 .card .k{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint)}
-.card .v{margin-top:12px;font-size:40px;font-weight:300;font-variant-numeric:tabular-nums}
+.card .v{margin-top:12px;font-size:34px;font-weight:300;font-variant-numeric:tabular-nums}
 .card .v small{font-size:15px;color:var(--ink-dim);margin-left:3px}
 .summary .done{margin-top:36px}
 .effort{width:800px;margin:32px auto 0;text-align:center}
@@ -673,6 +673,7 @@ button.pulse{animation:pulse .9s ease-out 2}
       <div class="card"><div class="k">Avg speed</div><div class="v"><span id="sumAvg">0.0</span><small data-u="speed">km/h</small></div></div>
       <div class="card"><div class="k">Max speed</div><div class="v"><span id="sumMax">0.0</span><small data-u="speed">km/h</small></div></div>
       <div class="card"><div class="k">Avg incline</div><div class="v"><span id="sumInc">0.0</span><small>%</small></div></div>
+      <div class="card"><div class="k">Climbed</div><div class="v"><span id="sumClimb">0</span><small id="sumClimbU">m</small></div></div>
     </div>
     <div class="effort" id="sumEffort"></div>
     <div class="effd" id="sumNote"></div>
@@ -1581,6 +1582,9 @@ function renderSummary(s){
   $('sumAvg').textContent  = STRIDE.spd(nz(s.avgSpeed));
   $('sumMax').textContent  = STRIDE.spd(nz(s.maxSpeed));
   $('sumInc').textContent  = nz(s.avgIncline).toFixed(1);
+  /* Uphill only, the way a watch counts it. Feet for anyone walking in miles. */
+  $('sumClimb').textContent  = nf(Math.round(nz(s.climbM) * (STRIDE.mi() ? 3.28084 : 1)));
+  $('sumClimbU').textContent = STRIDE.mi() ? 'ft' : 'm';
   $('sumNote').textContent = STRIDE.effort($('sumEffort'), nz(s.avgPulse), nz(s.maxPulse), s.zoneSecs);
 }
 
