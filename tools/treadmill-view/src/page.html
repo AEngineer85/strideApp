@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulated treadmill</title>
+<!-- Built from src/ by `npm run build`. Edit there, not here. -->
+<style>
+  :root { --ink:#f5f2ec; --soft:#c9c3b8; --glass:rgba(24,22,20,.78); --line:rgba(255,255,255,.16); --warn:#ffc46b; --live:#7fe0a8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#8d8881; color:var(--ink);
+    font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; outline-offset:-4px; }
+  .glass { position:absolute; background:var(--glass); border:1px solid var(--line); border-radius:14px; }
+  #status { top:16px; left:16px; max-width:min(400px,calc(100% - 32px)); padding:10px 14px; }
+  #status b { display:flex; align-items:center; gap:8px; font-weight:600; }
+  #status b::before { content:""; flex:none; width:9px; height:9px; border-radius:50%; background:var(--warn); }
+  #status.live b::before { background:var(--live); }
+  #status p { margin:4px 0 0; color:var(--soft); font-size:13px; }
+  #status p:empty { display:none; }
+  #demo { margin-top:10px; }
+  button { font:inherit; font-size:14px; color:var(--ink); background:transparent; border:0; border-radius:10px; padding:8px 12px; min-height:40px; cursor:pointer; }
+  button:hover { background:rgba(255,255,255,.1); }
+  button[aria-pressed=true] { background:var(--ink); color:#1b1917; }
+  button:focus-visible, canvas:focus-visible { outline:2px solid #fff; }
+  #demo { border:1px solid var(--line); }
+  #views { top:16px; right:16px; padding:4px; display:flex; }
+  #nums { left:50%; bottom:20px; transform:translateX(-50%); display:flex; padding:14px 8px; }
+  #nums > div { width:190px; padding:0 20px; }
+  #nums > div + div { border-left:1px solid var(--line); }
+  #nums span { display:block; color:var(--soft); font-size:13px; }
+  #nums strong { font-size:42px; line-height:1.1; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  #nums strong + em { font-style:normal; margin-left:6px; color:var(--soft); }
+  #nums span:last-child { min-height:18px; font-variant-numeric:tabular-nums; }
+  @media (max-width:760px) {
+    #views { top:auto; bottom:136px; right:50%; transform:translateX(50%); }
+    #nums { bottom:12px; } #nums > div { width:160px; padding:0 14px; } #nums strong { font-size:34px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D view of the simulated treadmill. Drag to look around, scroll to zoom."></canvas>
+<div id="status" class="glass"><b id="title" role="status">Looking for the simulator</b><p id="detail"></p><button id="demo">Play a demo</button></div>
+<div id="views" class="glass" role="group" aria-label="Camera">
+  <button data-view="room">Room</button><button data-view="side">Side</button><button data-view="runner">Runner</button><button data-view="belt">Belt</button>
+</div>
+<div id="nums" class="glass">
+  <div><span>Belt speed</span><strong id="kph">–</strong><em>km/h</em><span id="kph2"></span></div>
+  <div><span>Incline</span><strong id="pct">–</strong><em>%</em><span id="pct2"></span></div>
+</div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
