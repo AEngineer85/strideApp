@@ -287,6 +287,8 @@ button.pulse{animation:pulse .9s ease-out 2}
 }
 .pick:active,.pick.down{transform:scale(.97);background:rgba(57,224,255,.2)}
 .pick .glyph{display:block;width:186px;height:130px;margin:-22px auto -14px}
+/* Four ways to start, when there are routes to show. */
+#step2 .pick{width:270px;margin:0 15px}
 .pick .name{margin-top:18px;font-size:26px;letter-spacing:.22em;text-transform:uppercase}
 .pick .hint{margin-top:8px;font-size:15px;color:var(--ink-faint)}
 .welcome .foot{position:absolute;bottom:44px;color:var(--ink-faint);font-size:16px}
@@ -522,6 +524,11 @@ button.pulse{animation:pulse .9s ease-out 2}
       <div class="picks">
         <button class="pick" id="pickCasual"><img class="glyph" src="original/casual.webp" alt="">
           <span class="name">Casual</span><span class="hint">you choose everything</span></button>
+        <button class="pick" id="pickIntervals"><svg class="glyph" viewBox="0 0 186 130" fill="none" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 96H50V40H78V96H106V40H134V96H164" stroke="#39e0ff" stroke-width="13" opacity=".16"/><path d="M22 96H50V40H78V96H106V40H134V96H164" stroke="#8defff" stroke-width="3"/>
+            <path d="M22 112H164" stroke="#39e0ff" stroke-width="1.5" opacity=".5" stroke-dasharray="6 6"/>
+            <circle cx="120" cy="40" r="11" fill="#ff9d3c" opacity=".35"/><circle cx="120" cy="40" r="5.5" fill="#ffd3a1"/></svg>
+          <span class="name">Intervals</span><span class="hint">switch between two settings</span></button>
         <button class="pick" id="pickRoutes" style="display:none"><img class="glyph" src="original/routes.webp" alt="">
           <span class="name">My routes</span><span class="hint">real hills, yours or a friend's</span></button>
         <button class="pick" id="pickGuided"><img class="glyph" src="original/guided.webp" alt="">
@@ -733,6 +740,12 @@ button.pulse{animation:pulse .9s ease-out 2}
 
 <script src="stride-core.js"></script>
 <script src="stride-settings.js"></script>
+<script src="stride-skin.js"></script>
+<script src="stride-history.js"></script>
+<script src="stride-alarm.js"></script>
+<script src="stride-best.js"></script>
+<script src="stride-target.js"></script>
+<script src="stride-hiit.js"></script>
 <script>
 /* The Kotlin side calls window.render(state) at ~5 Hz. `Stride` is the
    @JavascriptInterface bridge; stride-core stubs it so this page can be opened
@@ -883,6 +896,7 @@ function showStep(n){
   // BEGIN belongs to the guided picker and nowhere else.
   $('btnBegin').style.display = n === 3 ? 'block' : 'none';
   STRIDE.routeBar(n === 3 && planMode === 'routes', () => { buildGuidedStep(); showStep(3); }, () => { chosenRoute = null; chosenLoop = false; });
+  STRIDE_SKIN.bar(n === 2, walker);
   $('wFoot').style.display = n === 1 ? 'block' : 'none';
   // The interface question belongs with "who is walking", not halfway into
   // choosing a plan.
@@ -1004,6 +1018,7 @@ function buildGuidedStep(){
 
 buildPeople();
 tap($('pickCasual'), () => Stride.choose());
+tap($('pickIntervals'), () => Stride.chooseIntervals());
 tap($('pickGuided'), () => { planMode = 'shapes'; chosenRoute = null; chosenLoop = false;
                              buildGuidedStep(); showStep(3); });
 tap($('pickRoutes'), () => { planMode = 'routes'; buildGuidedStep(); showStep(3); });
@@ -1620,5 +1635,6 @@ setInterval(() => {
 
 showScreen('welcome');
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>

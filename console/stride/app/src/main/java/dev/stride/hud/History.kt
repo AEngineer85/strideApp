@@ -70,6 +70,10 @@ class History(context: Context) {
         val pendingStartMs: Long = 0L,
         /** Total descent, a positive number. Zero on walks from before it was kept. */
         val descentM: Double = 0.0,
+        /** Names this workout's file in [RunStore]. Empty on ones from before it. */
+        val id: String = "",
+        /** VO2 max estimated from this workout alone; 0 when it gave none. */
+        val vo2max: Double = 0.0,
     ) {
         fun json(): JSONObject = JSONObject()
             .put("who", who)
@@ -85,6 +89,8 @@ class History(context: Context) {
             .put("avgPulse", avgPulse)
             .put("maxPulse", maxPulse)
             .put("plan", plan)
+            .put("id", id)
+            .put("vo2max", round1(vo2max))
             .apply {
                 if (startedAt == 0L && pendingBoot >= 0 && pendingStartMs > 0L) {
                     put("pendingBoot", pendingBoot)
@@ -118,6 +124,8 @@ class History(context: Context) {
                 pendingBoot = o.optInt("pendingBoot", -1),
                 pendingStartMs = o.optLong("pendingStartMs"),
                 descentM = o.optDouble("descentM", 0.0),
+                id = o.optString("id"),
+                vo2max = o.optDouble("vo2max", 0.0),
             )
         }
     }
@@ -285,6 +293,11 @@ class History(context: Context) {
     @Synchronized
     fun recent(who: String, limit: Int): List<Walk> =
         walks.filter { it.who == who }.take(limit)
+
+    /** The ids of everybody's workouts still kept, or just [who]'s. */
+    @Synchronized
+    fun ids(who: String? = null): Set<String> =
+        walks.filter { it.id.isNotEmpty() && (who == null || it.who == who) }.mapTo(HashSet()) { it.id }
 
     private fun save() {
         val arr = JSONArray()

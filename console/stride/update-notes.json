@@ -2,20 +2,39 @@
   "versionCode": 1001,
   "notes": [
     {
-      "title": "Updates over wifi",
-      "text": "The treadmill tells you when there is a new version, and installs it when you say so."
+      "title": "Interval workouts",
+      "text": "Run timed intervals that change speed and incline for you, or switch between Rest and Interval yourself.",
+      "moves": true
+    },
+    {
+      "title": "Run targets",
+      "text": "Set a time, a distance or a time of day, and the cool-down starts by itself when you get there.",
+      "moves": true
+    },
+    {
+      "title": "Belt alarm",
+      "text": "A red warning fills the screen if the belt is moving when it shouldn't be. STRIDE also notices sooner that a belt has stopped.",
+      "moves": true
+    },
+    {
+      "title": "Workout history",
+      "text": "See past workouts with splits, heart rate graphs and a VO2 max estimate, and race your best time on a route."
     },
     {
       "title": "Heart rate zones",
       "text": "Set your own zones, and see the one you're in during a workout."
     },
     {
+      "title": "Strava",
+      "text": "Each person can link their own account, and their workouts are sent there."
+    },
+    {
       "title": "Climb and descent",
       "text": "Each workout keeps its total climb and its total descent."
     },
     {
-      "title": "Strava",
-      "text": "Each person can link their own account, and their workouts are sent there."
+      "title": "Updates over wifi",
+      "text": "The treadmill tells you when there is a new version, and installs it when you say so."
     }
   ]
 }

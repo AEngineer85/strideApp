@@ -921,7 +921,7 @@ function flow(onStep) {
        entries, which is all it has room for above the BACK button. */
     setControl: function (c) {
       f.control = c;
-      if (c === 'casual') return f.commit();
+      if (c === 'casual' || c === 'intervals') return f.commit();
       // Either picker is entered clean, so a route chosen and backed out of
       // cannot arm the belt when a shape is picked afterwards.
       f.route = null;
@@ -975,6 +975,7 @@ function flow(onStep) {
     /** The one call that arms the belt. */
     commit: function () {
       if (f.control === 'casual') { global.Stride.choose(); return f; }
+      if (f.control === 'intervals') { global.Stride.chooseIntervals(); return f; }
       if (f.control === 'routes') {
         // Nothing to arm the belt with if no route was picked.
         if (f.route) global.Stride.chooseRoute(f.route, f.loop);
@@ -1501,7 +1502,7 @@ function fanLabel(n) { return n === 4 ? 'AUTO' : n ? n + ' OF 3' : 'OFF'; }
    one carrying its own copy of the stub.
    =========================================================================== */
 
-var BRIDGE = ['choose', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
+var BRIDGE = ['choose', 'chooseTarget', 'chooseHiit', 'hiitNext', 'chooseIntervals', 'interval', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
               'setSpeed',
               'resume', 'coolDown', 'end', 'home', 'speed', 'incline', 'fan', 'setFan',
               'setWalker', 'ackDmk', 'hushCoach', 'dim', 'setUi', 'wakeBoard', 'askForBoard'];
@@ -1595,6 +1596,81 @@ function stub() {
         segments: [[0,200,6],[200,700,8],[700,1100,5],[1100,1600,2],
                    [1600,2100,-2],[2100,2500,-3],[2500,3030,0]] }
     ]);
+  };
+  /* Three months of made-up workouts, in the shape HistoryPage.kt sends. */
+  s.history = function () {
+    var walks = [], weeks = [], day = 86400000, now = Date.now(), i;
+    var monday = new Date(); monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+    function sum(list) {
+      return { distance: list.reduce(function (t, w) { return t + w.distance; }, 0),
+               elapsed: list.reduce(function (t, w) { return t + w.elapsed; }, 0), runs: list.length };
+    }
+    for (i = 0; i < 31; i++) {
+      var secs = 1500 + i * 397 % 1700, kph = 6.2 + i * 7 % 23 / 10, hills = i % 3 === 1;
+      walks.push({ id: 'demo' + i, vo2max: i % 5 === 4 || i > 24 ? 0 : 44.6 - i * .12 + i * 7 % 5 / 4, who: 'Sam', startedAt: i === 30 ? 0 : now - Math.round(i * 2.6 * day) - 3600000, elapsed: secs,
+        distance: Math.round(secs * kph / 3.6), calories: Math.round(secs / 5), climbM: hills ? 84 : 6, descentM: hills ? 61 : 2,
+        avgSpeed: kph, maxSpeed: kph + 1.4, maxIncline: hills ? 9.5 : 1.5, avgPulse: i % 5 === 4 ? 0 : 134 + i % 9,
+        maxPulse: i % 5 === 4 ? 0 : 161 + i % 9, plan: hills ? 'Rolling hills' : i % 7 === 3 ? 'Thursday the hill' : '' });
+    }
+    for (i = 9; i >= 0; i--) {
+      var from = monday.getTime() - i * 7 * day;
+      var k = sum(walks.filter(function (w) { return w.startedAt >= from && w.startedAt < from + 7 * day; }));
+      k.start = from;
+      weeks.push(k);
+    }
+    return JSON.stringify({ walks: walks, weeks: weeks, total: sum(walks),
+      month: sum(walks.filter(function (w) { return w.startedAt > now - 30 * day; })) });
+  };
+  /* The detail RunRecorder.kt keeps: a run with hills, a strap that dropped out
+     for a minute, and a cool-down. */
+  s.runDetail = function (who, id) {
+    if (id && +id.slice(4) > 24) return '';
+    var S = [], mi = [], km = [], rec = [], t, i, runSec = 2280, hr = 88;
+    for (t = 2.5; t < runSec + 180; t += 10) {
+      var cool = t > runSec, kph = t < 180 ? 5 : cool ? 9.4 - 6 * (t - runSec) / 180 : 9 + 1.4 * Math.sin(t / 260);
+      hr += ((cool ? 104 : 96 + kph * 6.4) - hr) * .09;
+      S.push([t, t > 900 && t < 960 ? 0 : Math.round(hr + 2 * Math.sin(t / 31)), +kph.toFixed(1), 2]);
+    }
+    [[mi, 1609.344], [km, 1000]].forEach(function (u) {
+      for (var m = 0, n = 1; m < 5700; m += u[1], n++) {
+        var len = Math.min(u[1], 5700 - m);
+        u[0].push([n, +(len * (.4 + .018 * ((n * 5) % 4 - 1))).toFixed(1), +len.toFixed(1), 128 + (n * 7) % 24, (n * 5) % 13]);
+      }
+    });
+    for (i = 0; i < 180; i++) rec.push([i, Math.round(104 + 52 * Math.exp(-i / 70))]);
+    return JSON.stringify({ v: 1, bucket: 10, samples: S, splitsMi: mi, splitsKm: km, recovery: rec, runSec: runSec,
+      zoneSecs: [60, 180, 420, 1010, 640, 150], vo2max: 44.6, vo2why: '' });
+  };
+  /* Timed workouts, kept until the page is reloaded. A short form of what
+     Hiit.kt ships with. */
+  function preset(id, name, rounds, phases, cool) {
+    return { id: 'preset-' + id, name: name, preset: id, items: [
+      { type: 'phase', name: 'Warm-up', sec: 300, kph: 5.23, grade: 0 },
+      { type: 'group', name: 'Intervals', rounds: rounds, phases: phases.map(function (p) {
+        return { type: 'phase', name: p[0], sec: p[1], kph: p[2], grade: p[3] }; }) }, cool ] };
+  }
+  var ramp = { type: 'phase', name: 'Cool-down', sec: 240, kph: 5.633, grade: 0, end_kph: 4.023 };
+  function presets() {
+    return JSON.parse(JSON.stringify([
+      preset('beginner', 'Beginner', 6, [['Jog', 30, 8.047, 0], ['Walk', 90, 4.426, 0]], ramp),
+      preset('intermediate', 'Intermediate', 6, [['Sprint', 30, 11.265, 6], ['Walk', 120, 4.426, 0]],
+        { type: 'phase', name: 'Cool-down', sec: 300, kph: 4.828, grade: 3 }),
+      preset('advanced', 'Advanced', 6, [['Base', 120, 9.656, 0], ['Push', 120, 11.265, 0], ['Sprint', 120, 13.679, 0]], ramp)]));
+  }
+  var timed = presets();
+  function findTimed(id) { return timed.map(function (w) { return w.id; }).indexOf(id); }
+  s.hiitList = function () { return JSON.stringify(timed); };
+  s.hiitSave = function (json) {
+    var w = JSON.parse(json), i = findTimed(w.id);
+    if (i < 0) { w.id = 'w' + Date.now(); w.preset = null; timed.push(w); } else timed[i] = w;
+    return JSON.stringify({ ok: true, id: w.id });
+  };
+  s.hiitDelete = function (id) { timed.splice(findTimed(id), 1); };
+  s.hiitRestore = function (id) { timed[findTimed(id)] = presets().filter(function (w) { return w.id === id; })[0]; };
+  s.boardLimits = function () { return '{"minKph":1.6,"maxKph":19.3,"minGrade":-3,"maxGrade":12}'; };
+  s.lastRun = function () {
+    return JSON.stringify({ walk: JSON.parse(s.history()).walks[0], detail: JSON.parse(s.runDetail()) });
   };
   global.Stride = s;
   return true;
@@ -1840,6 +1916,8 @@ if (typeof document !== 'undefined') {
        ?dmk=1                safety key out
        ?coach=1              a coach line on arrival
 
+       ?screen=live-intervals   the interval workout, with working buttons
+
    Number keys 1-9 and 0 jump between screens while it runs.
    =========================================================================== */
 
@@ -1856,6 +1934,12 @@ function demo(opts) {
   });
 
   var screen = q.screen || opts.screen || 'live-guided';
+  /* The interval screen brings its own pretend treadmill, once it has loaded. */
+  if (screen === 'live-intervals') {
+    var start = function () { global.STRIDE_INTERVALS.demo(q); };
+    if (global.STRIDE_INTERVALS) start(); else global.addEventListener('load', start);
+    return { screens: DEMO_SCREENS };
+  }
   var guided = screen === 'live-guided' || screen === 'warmup' || opts.guided;
 
   /* Rolling hills at 30 minutes, resolved the way Plan.kt would. */
@@ -1898,6 +1982,14 @@ function demo(opts) {
       distance: Math.round(dist), elapsed: Math.round(t),
       calories: Math.round(cals), pulse: q.bpm ? +q.bpm : q.hr ? 148 : 0, fan: q.fan ? +q.fan : 2,
       workout: 'workout', dmk: q.dmk === '1',
+      /* ?screen=summary&runaway=5.6 is a belt that won't stop. */
+      runawayKph: +q.runaway || 0,
+      /* ?best=-12 is 12 seconds ahead of your best on a route. */
+      /* ?target=time&to=95 is a run that cools down in 95 seconds. */
+      /* ?hiit=21 is a timed workout with 21 seconds left in the phase. */
+      hiit: q.hiit && phase === 'running' ? { left: +q.hiit, next: 'Walk', kph: 4.4 } : null,
+      target: q.target || '', targetLeft: +q.to || 0,
+      routeBestDelta: q.best && phase === 'running' ? +q.best : null,
       ramping: q.ramping || '', phaseLeft: phase === 'warmup' ? 161 : phase === 'cooldown' ? coolLeft : 0,
       phaseTotal: phase === 'warmup' ? 180 : phase === 'cooldown' ? 180 : 0, boardMode: 2,
       avgSpeed: 5.2, maxSpeed: 6.1, avgIncline: 3.4, maxIncline: 9.5,
@@ -1911,7 +2003,7 @@ function demo(opts) {
       segment: guided ? idx : 0, segments: guided ? steps.length : 0,
       segmentLabel: guided ? step.label : '',
       segmentLeft: guided ? step.end - t : 0,
-      suggestPace: guided ? 5.6 : 0, inclineAuto: true,
+      suggestPace: guided && !q.hiit ? 5.6 : 0, inclineAuto: true,
       mode: phase
     });
   }

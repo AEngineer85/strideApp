@@ -4,6 +4,7 @@
 #   ./run.sh build      build only
 #   ./run.sh release    force a release build
 #   ./run.sh debug      force a debug build
+#   ./run.sh sim        STRIDE with a pretend treadmill, on an Android emulator
 #
 # Which one you get by default depends on whether you have set up a signing
 # key. A debug build is `debuggable`, which lets anything else on the console
@@ -22,6 +23,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # working on anyone's.
 # adb on Windows ends its lines in \r, which would hide every device.
 DEV="${STRIDE_DEVICE:-$(adb devices | tr -d '\r' | awk 'NR>1 && $2=="device" {print $1; exit}')}"
+# The simulator goes to an emulator and nowhere else, even with a treadmill attached.
+if [ "${1:-}" = "sim" ]; then
+  DEV="$(adb devices | tr -d '\r' | awk '$1 ~ /^emulator-/ && $2=="device" {print $1; exit}')"
+  [ -n "$DEV" ] || { echo "No Android emulator is running. Start one first." >&2; exit 1; }
+fi
 if [ -z "$DEV" ]; then
   if adb devices | grep -q unauthorized; then
     echo "The console is connected but not authorized. Look at its screen for" >&2
@@ -73,6 +79,7 @@ KEYSTORE="$(sed -n 's/^stride\.keystore=//p' local.properties 2>/dev/null | head
 case "${1:-}" in
   release) VARIANT=release ;;
   debug)   VARIANT=debug ;;
+  sim)     VARIANT=sim; PKG=dev.stride.hud.sim ;;
   *)       if [ -n "$KEYSTORE" ] && [ -f "$KEYSTORE" ]; then VARIANT=release; else VARIANT=debug; fi ;;
 esac
 
@@ -90,6 +97,10 @@ if [ "$VARIANT" = "release" ]; then
       exit 1
     fi
   fi
+elif [ "$VARIANT" = "sim" ]; then
+  echo ">>> building (simulator)"
+  ./gradlew --quiet --console=plain assembleSim
+  APK="$HERE/app/build/outputs/apk/sim/app-sim.apk"
 else
   echo ">>> building (debug)"
   ./gradlew --quiet --console=plain assembleDebug
@@ -103,6 +114,12 @@ if [ "$VARIANT" = "debug" ]; then
   echo "    For the machine you actually walk on, set up signing and run: ./run.sh release"
 fi
 
+# The code inside has to match what was asked for before anything is installed.
+WANT=treadmill; [ "$VARIANT" = "sim" ] && WANT=simulator
+GOT="$("$HERE/check-apk.sh" "$APK")"
+[ "$GOT" = "$WANT" ] || { echo "FAILED: wanted the $WANT build, got $GOT. Not installing." >&2; exit 1; }
+echo "    this is the $GOT build"
+
 [ "${1:-}" = "build" ] && exit 0
 
 echo ">>> installing"
@@ -110,7 +127,7 @@ adb connect "$DEV" >/dev/null 2>&1 || true
 adb -s "$DEV" install -r "$APK"
 
 echo ">>> launching"
-adb -s "$DEV" shell am start -n "$PKG/.MainActivity" >/dev/null
+adb -s "$DEV" shell am start -n "$PKG/dev.stride.hud.MainActivity" >/dev/null
 
 echo ">>> logcat (ctrl-c to stop)"
 adb -s "$DEV" logcat -c

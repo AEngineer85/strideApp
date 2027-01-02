@@ -113,6 +113,9 @@ STRIDE started on one treadmill. These people got it running on the rest.
 
 - [nordictrack-ftms-bridge](https://github.com/ciarancoffey/nordictrack-ftms-bridge) by @[ciarancoffey](https://github.com/ciarancoffey) showed that an iFit console can be a Bluetooth fitness machine. I wrote STRIDE's version from the Bluetooth spec.
 - I looked at how the forks by @[Scott-Ain](https://github.com/Scott-Ain/strideApp) and @[1h8fulkat](https://github.com/1h8fulkat/strideApp) handle a cool-down before building mine.
+- This version adds features first built in other people's forks, under the same licence. [OUR_CHANGES.md](docs/OUR_CHANGES.md) says what came from whom:
+  - [1h8fulkat](https://github.com/1h8fulkat/strideApp): run history, the detailed summary, the belt still moving alarm, racing your best on a route, run targets, and timed intervals.
+  - [Scott-Ain](https://github.com/Scott-Ain/strideApp): letting the belt run down before that alarm shows, and changing speed within a timed phase and skipping to the next.
 - The first steps of the install guide come from a community NordicTrack Gen 6 modding guide. If you know who wrote it, [tell me](https://github.com/keranm/strideApp/issues) and I'll add them here.
 
 ---

@@ -35,15 +35,19 @@ open console/stride/app/src/main/assets/ui/vista.html
 - Add `?update=available` to see the update notice and play an update through. `stub()` in `stride-core.js` lists the other states.
 - `original.html` needs `STRIDE.demo()` typed into the browser's console first.
 
-`stride-core.js` holds what the interfaces share, and `stride-settings.js` is the settings screen for all seven. If you change something in one interface, check the other six.
+`stride-core.js` holds what the interfaces share, and `stride-settings.js` is the settings screen for all seven. `stride-intervals.js` is the interval workout's screen for all seven, with each one's colours in a table at the top; open any interface with `?screen=live-intervals` to try it. If you change something in one interface, check the other six.
 
 They have to run on Chromium 51, the web engine on Android 7 consoles. Avoid `??`, `?.` and flexbox `gap`.
+
+## Run the whole app without a treadmill
+
+`./run.sh sim` puts STRIDE with a pretend motor board on an Android emulator. See [docs/SIMULATOR.md](docs/SIMULATOR.md).
 
 ## If your change can move the belt
 
 Someone is standing on it.
 
-- **The person sets the speed.** STRIDE moves the incline by itself. It changes the belt speed by itself only to warm up, resume, cool down and stop.
+- **The person sets the speed.** STRIDE moves the incline by itself. It changes the belt speed by itself only to warm up, resume, cool down and stop, and to follow a timed interval workout the person started.
 - **Limit every command in Kotlin**, using the range the board reports. The HTML is never the only check.
 - **The safety key is the emergency stop.** Don't build anything that relies on software instead.
 - **Say what you tested it on** in your pull request: "Elite 900, empty belt" or "compiled only".

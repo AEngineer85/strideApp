@@ -93,6 +93,26 @@ treadmill. Copyright 2010-2026 three.js authors, released under the MIT License:
 
 
 ================================================================================
+Ported from other forks of STRIDE
+================================================================================
+
+Parts of the console application were first written in these forks, which are
+released under the Apache License, Version 2.0, and have been changed here.
+docs/OUR_CHANGES.md says which features, and the files concerned say so too.
+
+1h8fulkat — https://github.com/1h8fulkat/strideApp
+    Run history, and the detailed summary (splits, recovery, VO2 max estimate).
+    The belt still moving alarm.
+    Racing your best time on a route.
+    Run targets.
+    Timed intervals: the workouts, editor and presets.
+
+Scott-Ain — https://github.com/Scott-Ain/strideApp
+    Letting the belt run down before the alarm shows, by way of 1h8fulkat.
+    Gradual speed changes within a timed phase, and skipping to the next one.
+
+
+================================================================================
 What is not here
 ================================================================================
 

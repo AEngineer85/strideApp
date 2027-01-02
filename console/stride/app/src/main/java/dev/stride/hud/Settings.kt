@@ -149,6 +149,8 @@ class Settings(context: Context) {
          * Apple Health, and is never asked for on the console.
          */
         val weightKg: Double = 0.0,
+        /** Resting heart rate, or 0 for "has not said". Only [Vo2Estimate] reads it. */
+        val restingHr: Int = 0,
         /** Where this person's zones come from: [HrZones.FROM_AGE],
          *  [HrZones.FROM_MAX] or [HrZones.OWN]. */
         val zoneMode: String = HrZones.FROM_AGE,
@@ -164,6 +166,7 @@ class Settings(context: Context) {
             .put("ha_person", haPerson)
             .put("age", age)
             .put("weight_kg", weightKg)
+            .put("resting_hr", restingHr)
             .put("zone_mode", zoneMode)
             .put("hr_max", hrMax)
             .put("own_zones", JSONArray(ownZones))
@@ -259,6 +262,7 @@ class Settings(context: Context) {
                     // is the same as declining to say — see Person.age.
                     age = o.optInt("age", 0),
                     weightKg = o.optDouble("weight_kg", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                    restingHr = o.optInt("resting_hr", 0),
                     zoneMode = o.optString("zone_mode", HrZones.FROM_AGE),
                     hrMax = o.optInt("hr_max", 0),
                     ownZones = o.optJSONArray("own_zones")?.let { z ->

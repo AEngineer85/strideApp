@@ -534,7 +534,8 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
     private fun detect(s: Snapshot, was: Int, now: Long): Moment? {
         // 1. Opening briefing (once per workout)
         if (!openingSent && s.session != Session.WELCOME) {
-            if (s.plan.isNotEmpty()) {
+            // Intervals have a name but no length or hills to brief about.
+            if (s.plan.isNotEmpty() && s.interval == null) {
                 openingSent = true
                 openingSentAt = now
                 return buildOpeningPlan(s)
@@ -688,15 +689,18 @@ class Coach(private val clock: () -> Long = { SystemClock.elapsedRealtime() }) {
         }
 
         // 10. Cardiac drift (same speed & incline, HR crept up >= 10 bpm over 12+ min)
-        val driftMoment = checkCardiacDrift(s, now)
+        // Not in intervals, timed or by hand: the pace is meant to keep changing.
+        val steady = s.hiit == null && s.interval == null
+        val driftMoment = if (steady) checkCardiacDrift(s, now) else null
         if (driftMoment != null) return driftMoment
 
         // 11. Intensity-aware HR zones (running vs walking, never nagging on hills)
         val zoneMoment = checkZones(s, now)
-        if (zoneMoment != null) return zoneMoment
+        // Nor is anybody told to hurry through a rest.
+        if (zoneMoment != null && !(!steady && zoneMoment.kind == "zone_low")) return zoneMoment
 
         // 12. Pace drop (only on flat/gentle ground, never during cooldown or climbs)
-        if (s.incline < 3.0 && cruiseSpeed > 2.5 && s.elapsed >= 180.0) {
+        if (steady && s.incline < 3.0 && cruiseSpeed > 2.5 && s.elapsed >= 180.0) {
             if (s.speed < cruiseSpeed * DROP_RATIO) {
                 if (dropSince == 0L) dropSince = now
                 if (now - dropSince >= DROP_HOLD_MS) {

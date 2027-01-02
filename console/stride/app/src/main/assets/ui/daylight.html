@@ -109,7 +109,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
   border:44px solid transparent;border-image:url(daylight/torn-plain.webp) 44 fill stretch}
 .row4 .card:nth-child(4n+1):before,.row2 .card.pick:before,.shapes .card.pick:before{border-image-source:url(daylight/torn-green.webp)}
 .row4 .card:nth-child(4n+2):before,.row2 .card:nth-child(1):before{border-image-source:url(daylight/torn-coral.webp)}
-.row4 .card:nth-child(4n+3):before,.row2 .card:nth-child(3):before{border-image-source:url(daylight/torn-blue.webp)}
+.row4 .card:nth-child(4n+3):before,.row2 .card:nth-child(4):before{border-image-source:url(daylight/torn-blue.webp)}
 
 .row4{position:absolute;left:76px;top:298px;width:1128px;display:flex}
 .row4 .card{flex:1;height:216px;margin-right:52px}
@@ -123,10 +123,13 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .row2 .nm{position:absolute;left:32px;top:52px;font-size:54px;font-weight:700}
 .row2 .bl{position:absolute;left:34px;top:146px;width:calc(100% - 68px);
           font-size:21px;line-height:1.45;color:var(--dim)}
-/* Three cards is a third of the room each, so the heading has to be able to
-   wrap without landing on the blurb below it. */
-.row2.three .nm{font-size:42px;line-height:1.05;width:calc(100% - 64px)}
-.row2.three .bl{top:158px;font-size:19px}
+/* Three cards, or four with routes, is not much room each, so the heading has
+   to be able to wrap without landing on the blurb below it. */
+.row2 .nm{font-size:42px;line-height:1.05;width:calc(100% - 64px)}
+.row2 .bl{top:158px;font-size:19px}
+.row2.four .card{margin-right:36px}
+.row2.four .nm{left:26px;font-size:36px;width:calc(100% - 52px)}
+.row2.four .bl{left:27px;top:142px;width:calc(100% - 54px);font-size:18px}
 .row2 .card.gone{display:none}
 
 .mins{position:absolute;left:60px;top:136px;width:1160px;display:flex}
@@ -402,6 +405,9 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
       <button class="card" id="pickCasual">
         <span class="nm">On your own</span>
         <span class="bl">Flat ground, your speed. The console counts laps and keeps quiet.</span></button>
+      <button class="card" id="pickIntervals">
+        <span class="nm">Intervals</span>
+        <span class="bl">Set up a rest and a work pace. Press to switch between them.</span></button>
       <button class="card pick" id="pickGuided">
         <span class="nm">Guided</span>
         <span class="bl">Hills set out in advance. The incline follows them; the speed stays yours.</span></button>
@@ -556,6 +562,12 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 
 <script src="stride-core.js"></script>
 <script src="stride-settings.js"></script>
+<script src="stride-skin.js"></script>
+<script src="stride-history.js"></script>
+<script src="stride-alarm.js"></script>
+<script src="stride-best.js"></script>
+<script src="stride-target.js"></script>
+<script src="stride-hiit.js"></script>
 <script>
 const standalone = STRIDE.stub();
 
@@ -688,6 +700,7 @@ const flow = STRIDE.flow((step, f) => {
   // BEGIN only exists on the plan step; every other step commits by
   // tapping the thing you chose.
   $('btnBegin').classList.toggle('gone', step !== 'plan');
+  STRIDE_SKIN.bar(step === 'control', f.profile);
   STRIDE.routeBar(step === 'plan' && flow.pickingRoute(), renderPlan, flow.clearRoute);
   // The routes card only exists when there are routes, and they can arrive
   // over MQTT while this screen is open — so it is decided on arrival at the
@@ -804,8 +817,8 @@ function renderPlan() {
 function refreshControl() {
   const has = flow.canRoute();
   $('pickRoutes').classList.toggle('gone', !has);
-  // Three cards share the row, so the type comes down a step — see .row2.three.
-  $('controlRow').classList.toggle('three', has);
+  // Four cards share the row, so the type comes down a step — see .row2.four.
+  $('controlRow').classList.toggle('four', has);
   $('controlAsk').textContent = has
     ? 'On your own, guided, or one of yours?' : 'On your own, or guided?';
 }
@@ -813,6 +826,7 @@ function refreshControl() {
 renderPlan();
 
 tap($('pickCasual'), () => flow.setControl('casual'));
+tap($('pickIntervals'), () => flow.setControl('intervals'));
 tap($('pickGuided'), () => { flow.setControl('guided'); renderPlan(); });
 tap($('pickRoutes'), () => { flow.setControl('routes'); renderPlan(); });
 tap($('btnBack'),    () => flow.back());
@@ -1128,5 +1142,6 @@ setInterval(() => {
 showScreen('scSetup');
 if (standalone) STRIDE.demo();
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>
