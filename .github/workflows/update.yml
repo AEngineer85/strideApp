@@ -27,6 +27,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       publish: ${{ steps.version.outputs.publish }}
       name: ${{ steps.version.outputs.name }}
@@ -39,6 +42,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/update_manifest.py version >> "$GITHUB_OUTPUT"
+
+      # Without a required reviewer GitHub would go straight on and publish.
+      - name: Does publishing wait for the owner?
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/environments/release" | python3 tools/update_manifest.py approval
 
       - uses: actions/setup-java@v4
         if: steps.version.outputs.publish == 'true'

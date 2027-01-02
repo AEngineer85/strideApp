@@ -2,6 +2,7 @@
 """What the release workflow needs to know about a version. Standard library only.
 
   update_manifest.py version          is there something new to publish? (GITHUB_OUTPUT lines)
+  update_manifest.py approval         stop unless the release environment (JSON on stdin) needs a reviewer
   update_manifest.py manifest X.apk   check a signed APK, and print its update.json
   update_manifest.py notes            the release notes, as Markdown
 
@@ -74,6 +75,15 @@ def version():
     print(f"tag=stride-{name}-{code}")
 
 
+def approval():
+    try:
+        rules = json.load(sys.stdin).get("protection_rules") or []
+    except ValueError:
+        rules = []
+    if not any(r.get("type") == "required_reviewers" and r.get("reviewers") for r in rules):
+        die("The release environment has no required reviewer, so this would publish without asking. See docs/RELEASING.md.")
+
+
 def manifest(apk):
     code, name = gradle_version()
     notes = notes_for(code)
@@ -115,6 +125,7 @@ def release_notes():
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["version"]: version()
+    elif a == ["approval"]: approval()
     elif a == ["notes"]: release_notes()
     elif len(a) == 2 and a[0] == "manifest": manifest(a[1])
     else: sys.exit(__doc__)

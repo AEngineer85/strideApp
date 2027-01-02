@@ -40,4 +40,4 @@ Publish a fixed one with a higher `versionCode`. Android won't go back to a lowe
 
 ## Checks before anything is published
 
-The workflow stops if the tests fail, the notes are for another version, or the built file isn't the treadmill's STRIDE with the right version number. It's built on a clean machine, so nobody's broker details can be in it.
+The workflow stops if the `release` environment doesn't need a reviewer, the tests fail, the notes are for another version, or the built file isn't the treadmill's STRIDE with the right version number. It's built on a clean machine, so nobody's broker details can be in it.
