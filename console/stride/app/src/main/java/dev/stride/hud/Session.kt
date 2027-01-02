@@ -204,6 +204,10 @@ data class Snapshot(
     /** Seconds behind your best time on this route, negative when ahead, or
      *  null when there is none to race. See [RouteBests]. */
     val routeBestDelta: Double? = null,
+    /** "time", "distance" or "clock" on a run with a target, and what is left
+     *  of it in seconds or metres. See [RunTarget]. */
+    val target: String = "",
+    val targetLeft: Double = 0.0,
 ) {
     val mode: String get() = Session.name(session)
 
@@ -278,6 +282,7 @@ data class Snapshot(
         append("\"boardMode\":$boardMode,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
+        append("\"target\":\"$target\",\"targetLeft\":${Math.round(targetLeft)},")
         append("\"routeBestDelta\":${routeBestDelta?.let { Math.round(it) } ?: "null"},")
         append("\"runawayKph\":${"%.1f".format(runawayKph)},")
         append("\"avgSpeed\":${"%.1f".format(avgSpeed)},")

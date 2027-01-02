@@ -1453,7 +1453,7 @@ function fanLabel(n) { return n === 4 ? 'AUTO' : n ? n + ' OF 3' : 'OFF'; }
    one carrying its own copy of the stub.
    =========================================================================== */
 
-var BRIDGE = ['choose', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
+var BRIDGE = ['choose', 'chooseTarget', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
               'setSpeed',
               'resume', 'coolDown', 'end', 'home', 'speed', 'incline', 'fan', 'setFan',
               'setWalker', 'ackDmk', 'hushCoach', 'dim', 'setUi', 'wakeBoard', 'askForBoard'];
@@ -1869,6 +1869,8 @@ function demo(opts) {
       /* ?screen=summary&runaway=5.6 is a belt that won't stop. */
       runawayKph: +q.runaway || 0,
       /* ?best=-12 is 12 seconds ahead of your best on a route. */
+      /* ?target=time&to=95 is a run that cools down in 95 seconds. */
+      target: q.target || '', targetLeft: +q.to || 0,
       routeBestDelta: q.best && phase === 'running' ? +q.best : null,
       ramping: q.ramping || '', phaseLeft: phase === 'warmup' ? 161 : phase === 'cooldown' ? coolLeft : 0,
       phaseTotal: phase === 'warmup' ? 180 : phase === 'cooldown' ? 180 : 0, boardMode: 2,

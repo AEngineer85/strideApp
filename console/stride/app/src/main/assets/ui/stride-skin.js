@@ -248,5 +248,42 @@
   /* Where the accent is the same colour as `pace`, or too dark to read. */
   var GOOD = { ember: '#9fc98a', daylight: '#3f7350', clay: '#2f7a5c' };
 
-  global.STRIDE_SKIN = { note: note, sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
+  /* ---- a screen that closes itself ------------------------------------------
+     For one opened from the setup steps. It goes as soon as the console moves
+     on, because with the belt moving the live screen is the one to see. */
+  function page(id) {
+    var root = null, mode = '', openedIn = '';
+    var p = {
+      show: function (html) {
+        if (!root) root = sheet(id);
+        root.innerHTML = html;
+        if (!p.isOpen()) openedIn = mode;
+        root.classList.add('show');
+      },
+      close: function () { if (root) { root.classList.remove('show'); root.innerHTML = ''; } },
+      isOpen: function () { return !!root && root.classList.contains('show'); },
+      /** fn(element) for each tap on something matching [sel]. */
+      on: function (sel, fn) {
+        Array.prototype.forEach.call(root.querySelectorAll(sel), function (el) {
+          STRIDE.tap(el, function () { fn(el); });
+        });
+      }
+    };
+    doc.addEventListener('DOMContentLoaded', function () {
+      var draw = global.render;
+      global.render = function (raw) {
+        if (raw) mode = raw.mode;
+        if (p.isOpen() && mode !== openedIn) p.close();
+        return draw.apply(this, arguments);
+      };
+    });
+    return p;
+  }
+
+  /** A button for one of these screens. [attr] is how to find it again. */
+  function key(attr, label, x, y, w, h, more) {
+    return '<button class="sk-btn' + (more ? ' ' + more : '') + '" ' + attr + ' style="' + at(x, y, w, h) + '">' + label + '</button>';
+  }
+
+  global.STRIDE_SKIN = { page: page, key: key, note: note, sheet: sheet, at: at, button: button, bar: bar, corner: corner, vars: theme.vars };
 })(window);

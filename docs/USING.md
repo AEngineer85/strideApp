@@ -16,6 +16,12 @@ Everything here is on the treadmill's own screen.
 
 Guest workouts get a summary and aren't recorded.
 
+### Set a target
+
+For a manual run that ends by itself, press **SET A TARGET** instead of choosing a workout. Pick a time, a distance or a time of day, then press **BEGIN**. **The belt starts moving straight away.**
+
+A time or distance counts from the end of your warm-up. When you reach it, **your cool-down starts by itself**. The screen warns you first. Press **RESUME** to keep going, or **STOP** to stop now.
+
 ## Routes
 
 Run the hills from somewhere real. You need the treadmill on Wi-Fi to fetch a route. After that it stays on the treadmill and works without internet.

@@ -674,6 +674,18 @@ class MainActivity : Activity() {
     @Volatile private var routeBestDelta: Double? = null
     @Volatile private var routeBestLine: String? = null
 
+    /* A manual run that cools down by itself. See [RunTarget]. */
+    @Volatile private var runTarget: RunTarget? = null
+    /** Moving seconds and metres when the warm-up ended, NaN until it has. */
+    private var targetBaseSec = Double.NaN
+    private var targetBaseM = Double.NaN
+
+    private fun setTarget(t: RunTarget?) {
+        targetBaseSec = Double.NaN
+        targetBaseM = Double.NaN
+        runTarget = t
+    }
+
     private fun raceRoute(key: String, distanceM: Double) {
         routeKey = key
         routeBest = if (key.isEmpty()) null else routeBests.best(walker, key, distanceM)
@@ -1040,6 +1052,28 @@ class MainActivity : Activity() {
             rampReason = "warmup"
             pendingWrite = mapOf(FitPro.Field.WORKOUT_MODE to FitPro.Mode.RUNNING.toDouble())
             Log.i(TAG, "workout chosen — warming up to ${cfg.warmupKph()} km/h")
+            repaint()
+        }
+
+        /**
+         * [choose], with an end to it: the cool-down begins by itself once the
+         * target is met. See [targetTick].
+         *
+         * @param kind   "time", "distance" or "clock"
+         * @param value  seconds, metres, or the time it ends in epoch ms
+         */
+        @JavascriptInterface fun chooseTarget(kind: String, value: Double) {
+            // Checked before anything moves. Starting an endless run for
+            // somebody who asked for one that ends is not a fair substitute.
+            val t = RunTarget.parse(kind, value, System.currentTimeMillis()) ?: run {
+                Log.w(TAG, "target refused: $kind=$value")
+                return
+            }
+            if (session != Session.WELCOME) return
+            choose()
+            if (session != Session.WARMUP) return
+            setTarget(t)
+            Log.i(TAG, "target: ${t.describe(cfg.metric())}")
             repaint()
         }
 
@@ -2683,6 +2717,7 @@ class MainActivity : Activity() {
     private fun clearPlan() {
         route = null
         raceRoute("", 0.0)
+        setTarget(null)
         planName = ""
         planSteps = emptyList()
         stepIndex = -1
@@ -2763,6 +2798,31 @@ class MainActivity : Activity() {
                     "${"%.0f".format(metres)} m — ${"%.1f".format(r.segments[idx].incline)}%")
         }
         driveIncline(r.inclineAt(metres))
+    }
+
+    /** Done since the warm-up ended, or null while still in it. */
+    private fun targetSec(): Double? =
+        if (targetBaseSec.isNaN()) null else (elapsedSec() - planHeldSec - targetBaseSec).coerceAtLeast(0.0)
+    private fun targetM(): Double? =
+        if (targetBaseM.isNaN()) null else (sessionDistance - targetBaseM).coerceAtLeast(0.0)
+
+    /**
+     * Begin the cool-down once the target is met, exactly as the COOL DOWN
+     * button would. It only ever slows the belt: [coolStep] never adds speed.
+     *
+     * Met once and gone, so RESUME out of that cool-down runs on with no end.
+     * With nothing to cool down from, a belt at a standstill, it waits.
+     */
+    private fun targetTick() {
+        val t = runTarget ?: return
+        if (session == Session.ACTIVE && targetBaseSec.isNaN()) {
+            targetBaseSec = elapsedSec() - planHeldSec
+            targetBaseM = sessionDistance
+        }
+        if (stopping || !t.reached(targetSec(), targetM(), System.currentTimeMillis())) return
+        if (!beginCoolDown()) return
+        Log.i(TAG, "target reached: ${t.describe(cfg.metric())}")
+        runTarget = null
     }
 
     private fun planTick(elapsed: Double) {
@@ -4082,6 +4142,7 @@ class MainActivity : Activity() {
         } else if (Session.isMoving(session)) {
             // A route is ground, not a timetable — see routeTick.
             if (route != null) routeTick(sessionDistance) else planTick(elapsedNow - planHeldSec)
+            targetTick()
         }
         val step = currentStep()
 
@@ -4121,6 +4182,8 @@ class MainActivity : Activity() {
                        else emptyList(),
             achievements = earned,
             routeBestDelta = if (session == Session.ACTIVE) routeBestDelta else null,
+            target = runTarget?.kind?.id ?: "",
+            targetLeft = runTarget?.left(targetSec(), targetM(), System.currentTimeMillis()) ?: 0.0,
             who = walker,
             whoId = cfg.person(walker)?.id ?: "",
             plan = planName,

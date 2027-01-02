@@ -138,3 +138,26 @@ Added in [#11](https://github.com/AEngineer85/strideApp/pull/11). How to use it 
 **Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The check on a route's length is new, and the line was redrawn for the seven interfaces.
 
 **Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up times. Not yet on a treadmill.
+
+## Run targets
+
+Added in [#12](https://github.com/AEngineer85/strideApp/pull/12). How to use it is in [USING.md](USING.md#set-a-target).
+
+**What it does.** Ends a manual run for you. Pick a time, a distance or a time of day, and the cool-down starts by itself when you get there.
+
+**Where you see it.** **SET A TARGET**, beside BACK on the screen where you choose Manual or Guided. What's left shows on the workout screen, and turns into a warning for the last 30 seconds or 80 metres. All seven interfaces.
+
+**What it saves.** Nothing.
+
+**Good to know.**
+
+- A time or a distance counts from the end of the warm-up. Pauses don't count.
+- A time of day is when the cool-down starts, not when the belt stops. It can arrive during the warm-up.
+- If a time of day passes while you're paused, the cool-down starts soon after you press RESUME.
+- RESUME during the cool-down carries on with no target.
+
+**Can it move the belt or the deck?** **Yes.** It starts the cool-down without a button press: the belt slows to your warm-up speed, the deck levels, and the belt stops when the cool-down ends. It's the same cool-down as the COOL DOWN button, with the same limits, and it never speeds the belt up. PAUSE, STOP and the safety key work throughout.
+
+**Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The screen was redrawn for the seven interfaces.
+
+**Tested on.** Unit tests for when a target is met, and all seven interfaces in a desktop browser. The step that starts the cool-down has only been compiled. Not yet on a treadmill: try it on an empty belt first.
