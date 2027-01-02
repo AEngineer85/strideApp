@@ -12,6 +12,10 @@
     {
       "title": "Climb and descent",
       "text": "Each workout keeps its total climb and its total descent."
+    },
+    {
+      "title": "Strava",
+      "text": "Each person can link their own account, and their workouts are sent there."
     }
   ]
 }

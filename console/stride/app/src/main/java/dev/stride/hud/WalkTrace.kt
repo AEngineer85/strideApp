@@ -81,9 +81,10 @@ class WalkTrace(context: Context) {
     }
 
     /**
-     * The walk has ended and was worth recording. Writes it for the phone.
+     * The walk has ended and was worth recording. Returns it, for Strava (see
+     * StravaLink), and writes it for the phone when [forPhone].
      *
-     * Skipped when the walk can't be dated ([startedAtMs] 0, see
+     * Not written when the walk can't be dated ([startedAtMs] 0, see
      * MainActivity.sessionStartWall): Health needs a real time, and a walk
      * filed under 2010 is worse than one that stays on the console.
      */
@@ -92,12 +93,9 @@ class WalkTrace(context: Context) {
         personId: String, startedAtMs: Long, nowUptimeMs: Long, activeS: Double,
         distanceM: Double, climbM: Double, descentM: Double, boardKcal: Double,
         avgHr: Int, maxHr: Int, plan: String, machine: String,
-    ) {
-        if (personId.isBlank() || rows.isEmpty()) return
-        if (startedAtMs <= 0L) {
-            Log.i(TAG, "walk has no trustworthy start time — not kept for the phone")
-            return
-        }
+        forPhone: Boolean,
+    ): JSONObject? {
+        if (personId.isBlank() || rows.isEmpty()) return null
         val summary = JSONObject()
             .put("id", id)
             .put("personId", personId)
@@ -126,6 +124,12 @@ class WalkTrace(context: Context) {
             .put("summary", summary)
             .put("events", JSONArray(events.toString()))
             .put("trace", JSONObject().put("columns", COLUMNS).put("rows", trace))
+        startUptime = 0L     // finished; ticks until the next begin are ignored
+        if (!forPhone) return walk
+        if (startedAtMs <= 0L) {
+            Log.i(TAG, "walk has no trustworthy start time — not kept for the phone")
+            return walk
+        }
         try {
             val tmp = File(dir, "$id.json.tmp")
             tmp.writeText(walk.toString())
@@ -135,7 +139,7 @@ class WalkTrace(context: Context) {
             Log.w(TAG, "could not keep walk for the phone (${e.message})")
         }
         trim()
-        startUptime = 0L     // finished; ticks until the next begin() are ignored
+        return walk
     }
 
     // --- serving -------------------------------------------------------------------
