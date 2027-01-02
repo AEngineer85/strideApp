@@ -292,3 +292,24 @@ Added in [#6](https://github.com/AEngineer85/strideApp/pull/6). How to use it is
 - While the belt is on its way to a new speed, the treadmill's own speed buttons are overridden, as they already are during RESUME. Once it arrives they work as usual. PAUSE, STOP and the safety key work throughout.
 
 **Tested on.** Unit tests, all seven screens in a desktop browser, and the Original one in an Android 9 emulator with the simulator build: both buttons, a speed past the limit, pausing, the console's own STOP, resuming and the safety key. Not yet on a treadmill.
+
+## Presses close together all count
+
+Added in [#17](https://github.com/AEngineer85/strideApp/pull/17).
+
+**What it does.** Fixes a fault, also in the original app, where pressing two buttons almost together could lose the first one. SPEED then INCLINE moved the deck and left the belt at its old speed. FAN or INCLINE straight after BEGIN could stop the workout from starting the belt. Now speed, incline and fan each keep their own place while they wait for the motor board, so a press only replaces an earlier press of the same button.
+
+**In the interval workouts.** The **Rest** and **Interval** buttons, and the speed changes in timed intervals, were never lost this way, because they don't wait in that queue. But these were, and are fixed too:
+
+- SPEED then INCLINE by hand during either kind of interval.
+- A deck step that a SPEED press landed on top of, in intervals, guided workouts and routes.
+- BEGIN or RESUME with another button straight after it.
+- The last step of a speed change, if the board missed that one message. The belt could stay about 0.2 km/h short.
+
+**Stopping.** PAUSE, STOP and the safety key still go ahead of everything and throw away any speed that was waiting, so an old speed can't come back after a stop. While the belt is easing down, slowing it now goes ahead of other buttons too, so INCLINE or FAN pressed during a gentle stop waits until the belt has been told to stop.
+
+**What it saves.** Nothing.
+
+**Can it move the belt or the deck?** It adds no new movement, but presses that used to be lost now reach the belt and the deck. Each setting goes to the board in its own message, speed first, so one the board refuses can't take another with it. The limits are the same.
+
+**Tested on.** Unit tests, and the simulator on Android 9. SPEED, INCLINE and FAN together lost something 12 times out of 12 before, and 0 out of 12 after. Three of five starts with a press straight after them failed before, and none after. Also tried there: both interval workouts, a run target, PAUSE straight after other presses, RESUME, and the safety key. Not yet on a treadmill, and not on a FitPro 2 (Gen 7) board: try it on an empty belt first.
