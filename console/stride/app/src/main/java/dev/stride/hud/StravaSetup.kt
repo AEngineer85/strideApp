@@ -183,8 +183,8 @@ class StravaSetup(
         "<title>$title</title><style>body{font:17px/1.5 sans-serif;max-width:30em;margin:0 auto;padding:24px;color:#1d2433;background:#fff}" +
         "h1{font-size:26px}label{display:block;margin:14px 0}input{display:block;width:100%;box-sizing:border-box;font-size:17px;padding:12px;margin:6px 0;border:1px solid #8a93a6;border-radius:8px}" +
         "button,.b{display:inline-block;background:#c73800;color:#fff;border:0;border-radius:8px;padding:14px 22px;font-size:18px;font-weight:700;text-decoration:none}" +
-        "table{margin:10px 0;border-collapse:collapse}td{padding:6px 12px 6px 0;vertical-align:top;border-top:1px solid #dde1e8}" +
-        "code{-webkit-user-select:all;user-select:all;word-break:break-all;background:#eef0f4;padding:2px 6px;border-radius:4px}.w{background:#fdecea;color:#7a1c10;padding:12px;border-radius:8px}.s{font-size:15px;color:#555e70}" +
+        "ol{padding-left:22px}table{margin:10px 0;border-collapse:collapse}td{display:block;padding:2px 0}td:first-child{padding-top:10px;font-weight:700}" +
+        "code{-webkit-user-select:all;user-select:all;overflow-wrap:break-word;background:#eef0f4;padding:2px 6px;border-radius:4px}.w{background:#fdecea;color:#7a1c10;padding:12px;border-radius:8px}.s{font-size:15px;color:#555e70}" +
         "summary{padding:10px 0}li{margin:8px 0}</style><h1>$title</h1>$body</html>"
 
     private fun read(input: InputStream): Request? {
