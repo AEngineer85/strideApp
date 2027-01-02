@@ -28,7 +28,7 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 
 ## Interval workout
 
-Added in [#PRNUM](https://github.com/AEngineer85/strideApp/pull/PRNUM). How to use it is in [USING.md](USING.md#intervals).
+Added in [#6](https://github.com/AEngineer85/strideApp/pull/6). How to use it is in [USING.md](USING.md#intervals).
 
 **What it does.** A workout with two settings, Rest and Interval. Each has its own speed and incline, and a button that takes the treadmill there. Moving a slider changes nothing on the treadmill; only the button does. There's no timer.
 
