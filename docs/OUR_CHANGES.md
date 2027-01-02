@@ -41,3 +41,21 @@ Added in [#1](https://github.com/AEngineer85/strideApp/pull/1). How to use it: [
 **Can it move the belt or the deck?** No. It only reads the simulator's state, and refuses anything not marked as simulated.
 
 **Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. It has been opened beside the real simulator on a Mac, but nobody has confirmed yet that it follows a workout there.
+
+## Run history
+
+Added in [#7](https://github.com/AEngineer85/strideApp/pull/7). How to use it is in [USING.md](USING.md#history).
+
+**What it does.** Shows one person's past workouts: a list, how far they went in each of the last ten weeks, and totals for this week, the last 30 days and everything saved. Tap a workout to open its figures. STRIDE already saved these, but there was no screen to see them on.
+
+**Where you see it.** A **HISTORY** button beside BACK, once you've picked your name. It's in all seven interfaces and takes on the look of the one you use.
+
+**What it saves.** Nothing new. It reads the record STRIDE already keeps, which holds the last 750 workouts across everyone.
+
+**Good to know.** Guests have no history, because guest workouts aren't recorded. Workouts under 3 minutes or 300 metres aren't either. One that couldn't be dated says so, and counts in the total but not in any week. If a workout starts while the screen is open, it closes.
+
+**Can it move the belt or the deck?** No.
+
+**Where it came from.** Ported from [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), which has a history screen with weekly distance. Redrawn here for the seven interfaces.
+
+**Tested on.** Unit tests, and all seven interfaces in a desktop browser with made-up workouts. Not yet on a treadmill.

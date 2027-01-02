@@ -62,6 +62,10 @@ The summary shows your time, distance, calories and climb. Climb counts uphill o
 
 ![A summary with heart rate zones](screenshots/summary.webp)
 
+### History
+
+Tap your name, then **HISTORY**. You'll see your past workouts, your distance each week, and your totals. Tap a workout to open it. Guests don't have one.
+
 ## Settings
 
 ### Who works out

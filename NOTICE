@@ -67,6 +67,18 @@ treadmill. Copyright 2010-2026 three.js authors, released under the MIT License:
 
 
 ================================================================================
+Ported from other forks of STRIDE
+================================================================================
+
+Parts of the console application were first written in these forks, which are
+released under the Apache License, Version 2.0, and have been changed here.
+docs/OUR_CHANGES.md says which features, and the files concerned say so too.
+
+1h8fulkat — https://github.com/1h8fulkat/strideApp
+    Run history.
+
+
+================================================================================
 What is not here
 ================================================================================
 

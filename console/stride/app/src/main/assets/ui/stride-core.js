@@ -1516,6 +1516,31 @@ function stub() {
                    [1600,2100,-2],[2100,2500,-3],[2500,3030,0]] }
     ]);
   };
+  /* Three months of made-up workouts, in the shape HistoryPage.kt sends. */
+  s.history = function () {
+    var walks = [], weeks = [], day = 86400000, now = Date.now(), i;
+    var monday = new Date(); monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+    function sum(list) {
+      return { distance: list.reduce(function (t, w) { return t + w.distance; }, 0),
+               elapsed: list.reduce(function (t, w) { return t + w.elapsed; }, 0), runs: list.length };
+    }
+    for (i = 0; i < 31; i++) {
+      var secs = 1500 + i * 397 % 1700, kph = 6.2 + i * 7 % 23 / 10, hills = i % 3 === 1;
+      walks.push({ id: 'demo' + i, who: 'Sam', startedAt: i === 30 ? 0 : now - Math.round(i * 2.6 * day) - 3600000, elapsed: secs,
+        distance: Math.round(secs * kph / 3.6), calories: Math.round(secs / 5), climbM: hills ? 84 : 6, descentM: hills ? 61 : 2,
+        avgSpeed: kph, maxSpeed: kph + 1.4, maxIncline: hills ? 9.5 : 1.5, avgPulse: i % 5 === 4 ? 0 : 134 + i % 9,
+        maxPulse: i % 5 === 4 ? 0 : 161 + i % 9, plan: hills ? 'Rolling hills' : i % 7 === 3 ? 'Thursday the hill' : '' });
+    }
+    for (i = 9; i >= 0; i--) {
+      var from = monday.getTime() - i * 7 * day;
+      var k = sum(walks.filter(function (w) { return w.startedAt >= from && w.startedAt < from + 7 * day; }));
+      k.start = from;
+      weeks.push(k);
+    }
+    return JSON.stringify({ walks: walks, weeks: weeks, total: sum(walks),
+      month: sum(walks.filter(function (w) { return w.startedAt > now - 30 * day; })) });
+  };
   global.Stride = s;
   return true;
 }

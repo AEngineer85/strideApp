@@ -725,6 +725,8 @@ button.pulse{animation:pulse .9s ease-out 2}
 
 <script src="stride-core.js"></script>
 <script src="stride-settings.js"></script>
+<script src="stride-skin.js"></script>
+<script src="stride-history.js"></script>
 <script>
 /* The Kotlin side calls window.render(state) at ~5 Hz. `Stride` is the
    @JavascriptInterface bridge; stride-core stubs it so this page can be opened
@@ -875,6 +877,7 @@ function showStep(n){
   // BEGIN belongs to the guided picker and nowhere else.
   $('btnBegin').style.display = n === 3 ? 'block' : 'none';
   STRIDE.routeBar(n === 3 && planMode === 'routes', () => { buildGuidedStep(); showStep(3); }, () => { chosenRoute = null; chosenLoop = false; });
+  STRIDE_SKIN.bar(n === 2, walker);
   $('wFoot').style.display = n === 1 ? 'block' : 'none';
   // The interface question belongs with "who is walking", not halfway into
   // choosing a plan.

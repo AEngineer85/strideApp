@@ -1164,6 +1164,10 @@ class MainActivity : Activity() {
             repaint()
         }
 
+        /** One person's recorded workouts, for the history screen. See [HistoryPage]. */
+        @JavascriptInterface fun history(who: String): String =
+            HistoryPage.json(history.recent(who, History.KEEP), System.currentTimeMillis())
+
         /** Straight to the workout proper, keeping whatever pace is set. */
         @JavascriptInterface fun skipWarmup() {
             if (session != Session.WARMUP) return
