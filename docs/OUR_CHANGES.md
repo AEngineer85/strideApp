@@ -25,3 +25,19 @@ Added in [#3](https://github.com/AEngineer85/strideApp/pull/3).
 **Can it move the belt or the deck?** No.
 
 **Tested on.** Unit tests, and the summary screen in a desktop browser. Not yet on a treadmill.
+
+## 3D treadmill view for the simulator
+
+Added in [#1](https://github.com/AEngineer85/strideApp/pull/1). How to use it: [tools/treadmill-view](../tools/treadmill-view/README.md).
+
+**What it does.** Draws a 3D treadmill in a browser window on your computer, doing what STRIDE's simulator is doing: the belt runs at the simulated speed, the deck tilts to the simulated incline, and the safety key disappears when it's pulled. It needs the simulator build, or can play a demo with made-up numbers.
+
+**Where you see it.** On the computer only. It isn't part of the app that goes on the treadmill.
+
+**What it saves.** Nothing.
+
+**Good to know.** The belt's size and speed and the deck's angle are to scale. The rest of the machine, including the console's screen size, is drawn by eye. Blank numbers mean the simulator can't be heard, not that the belt has stopped.
+
+**Can it move the belt or the deck?** No. It only reads the simulator's state, and refuses anything not marked as simulated.
+
+**Tested on.** Unit tests, and a desktop browser against a stand-in for the simulator. It has been opened beside the real simulator on a Mac, but nobody has confirmed yet that it follows a workout there.
