@@ -200,4 +200,4 @@ Added in [#12](https://github.com/AEngineer85/strideApp/pull/12). How to use it 
 
 **Where it came from.** [1h8fulkat's fork](https://github.com/1h8fulkat/strideApp), with its tests. The screen was redrawn for the seven interfaces.
 
-**Tested on.** Unit tests for when a target is met, and all seven interfaces in a desktop browser. The step that starts the cool-down has only been compiled. Not yet on a treadmill: try it on an empty belt first.
+**Tested on.** Unit tests for when a target is met, and all seven interfaces in a desktop browser. In the simulator, a 1 minute target started the cool-down on time. Not yet on a treadmill: try it on an empty belt first.
