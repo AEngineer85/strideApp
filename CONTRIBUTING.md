@@ -51,6 +51,15 @@ Someone is standing on it.
 - **The safety key is the emergency stop.** Don't build anything that relies on software instead.
 - **Say what you tested it on** in your pull request: "Elite 900, empty belt" or "compiled only".
 
+## Document it
+
+Every change to what STRIDE does is documented in the pull request that makes it:
+
+- **[docs/OUR_CHANGES.md](docs/OUR_CHANGES.md)** gets a section for a new feature, or an update to the section it changes.
+- **[docs/USING.md](docs/USING.md)** is updated if you use the treadmill differently afterwards.
+
+Describe only what's built, and say what hasn't been tested.
+
 ## Style
 
 Comments explain why, especially for hardware quirks. Commit messages do the same.
