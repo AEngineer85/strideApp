@@ -58,7 +58,7 @@ Your GPS track never leaves your browser. The website keeps the route's name, it
 
 ## Afterwards
 
-The summary shows your time, distance, calories and climb. If you wore a heart rate strap you'll also see your average and peak, and your time in each zone.
+The summary shows your time, distance, calories and climb. Climb counts uphill only, so coming back down doesn't take it away. If you wore a heart rate strap you'll also see your average and peak, and your time in each zone.
 
 ![A summary with heart rate zones](screenshots/summary.webp)
 
