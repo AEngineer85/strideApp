@@ -239,6 +239,8 @@ class MainActivity : Activity() {
         /** A timed workout ending within this of the warm-up speed has already
          *  cooled down. The gentlest preset ends at 4.0 km/h. */
         const val HIIT_EASY_KPH = 3.0
+        /** [rampReason] while the belt is on its way to an interval's speed. */
+        const val RAMP_INTERVAL = "interval"
 
         /**
          * How briskly the belt is allowed to wind *down* to a standstill.
@@ -571,8 +573,43 @@ class MainActivity : Activity() {
      *  towards. Zero for either means no ramp is in progress. */
     @Volatile private var pausedKph = 0.0
     @Volatile private var rampTo = 0.0
-    /** "warmup", "resuming", "cooldown" or [RAMP_HIIT] while a ramp is in flight. */
+    /** "warmup", "resuming", "cooldown", [RAMP_HIIT] or [RAMP_INTERVAL] while a ramp is in flight. */
     @Volatile private var rampReason = ""
+    /** Held to start an interval's or a phase's ramp, to take a step of one, and
+     *  to take a press on the speed. A press landing as the last ramp finishes is
+     *  not finished along with it, and is never overtaken by a phase. */
+    private val rampLock = Any()
+    private val intervals = Intervals()
+
+    /**
+     * The pace to come back to after a pause or a cool-down.
+     *
+     * Part-way to an interval's speed that is where it was going, which may be
+     * slower than the belt was: pausing on the way down to Rest must not resume
+     * at most of a sprint.
+     */
+    private fun paceToKeep(): Double =
+        if (rampReason == RAMP_INTERVAL && rampTo > 0.0) rampTo else targetKph
+
+    private fun intervalView(): Intervals.View? =
+        intervals.view(elapsedSec(), targetKph, rampTo, targetGrade)
+
+    /** Null for a guest, whose settings are not kept. */
+    private fun intervalsKey(): String? = cfg.person(walker)?.let { "intervals_${it.id}" }
+
+    private fun saveIntervals(section: String) {
+        val key = intervalsKey() ?: return
+        val all = try { JSONObject(prefs.getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        all.put(section, JSONArray().put(intervals.kph).put(intervals.grade))
+        prefs.edit().putString(key, all.toString()).apply()
+    }
+
+    /** Take the deck to the pressed section's incline, then leave it alone. */
+    private fun intervalTick() {
+        val goal = intervals.deckGoal ?: return
+        if (session != Session.ACTIVE) return
+        if (Math.abs(targetGrade - goal) < 0.05) intervals.deckArrived(goal) else moveDeck(goal)
+    }
 
     /** Deadline for a timed phase (warm-up / cool-down), on the elapsedRealtime clock. */
     @Volatile private var phaseEndsAt = 0L
@@ -655,9 +692,6 @@ class MainActivity : Activity() {
     /* A timed interval workout. See [Hiit] and [HiitRun]. */
     private val hiitStore by lazy { Hiit.Store(java.io.File(filesDir, "hiit.json")) }
     @Volatile private var hiit: HiitRun? = null
-    /** Held to ask for a phase's speed, to take a step towards one, and to take
-     *  a press on the speed, so that a press is never overtaken by the phase. */
-    private val rampLock = Any()
 
     private fun setTarget(t: RunTarget?) {
         targetBaseSec = Double.NaN
@@ -1013,10 +1047,55 @@ class MainActivity : Activity() {
          * it sold the choice on a speed ceiling no code enforced — see flow()
          * in stride-core.js. It is a workout.
          */
-        @JavascriptInterface fun choose() {
+        @JavascriptInterface fun choose() = beginFree(intervals = false)
+
+        /**
+         * An interval workout: the same warm-up as [choose], on a screen with a
+         * Rest and an Interval button. See [Intervals].
+         */
+        @JavascriptInterface fun chooseIntervals() = beginFree(intervals = true)
+
+        /**
+         * A section's button on the interval screen: take the belt and the deck
+         * to these settings. The only thing that moves either of them in an
+         * interval workout; sliders never call this.
+         *
+         * Pressed during the warm-up it ends the warm-up, as SKIP does.
+         */
+        @JavascriptInterface fun interval(section: String, kph: Double, grade: Double) {
+            if (dmk || stopping) return
+            if (session != Session.ACTIVE && session != Session.WARMUP) return
+            if (kph.isNaN() || kph.isInfinite()) return
+            synchronized(rampLock) {
+                if (!intervals.press(section, quantiseKph(kph), grade, elapsedSec(),
+                        minKph..maxKph, minGrade..maxGrade)) return
+                if (session == Session.WARMUP) {
+                    session = Session.ACTIVE
+                    phaseEndsAt = 0L
+                }
+                rampReason = RAMP_INTERVAL
+                rampTo = intervals.kph
+            }
+            saveIntervals(section)
+            Log.i(TAG, "interval: $section — to ${"%.1f".format(intervals.kph)} km/h, " +
+                    "${"%.1f".format(intervals.grade)}%")
+            repaint()
+        }
+
+        /** This walker's last settings, for the sliders to start from: `{rest: [kph, grade], work: […]}`. */
+        @JavascriptInterface fun intervalSettings(): String =
+            intervalsKey()?.let { prefs.getString(it, null) } ?: "{}"
+
+        private fun beginFree(intervals: Boolean) {
             if (dmk || refuseStart()) return
             workout = WORKOUT
             clearPlan()
+            if (intervals) {
+                this@MainActivity.intervals.begin()
+                planName = Intervals.NAME
+                // Empties the page's ground, which may be left from a guided workout.
+                pushPlan()
+            }
             resetSession()
             prepareCoachForSession()
             session = Session.WARMUP
@@ -1146,6 +1225,7 @@ class MainActivity : Activity() {
             stepIndex = -1
             baselineKph = 0.0
             inclineAuto = true
+            intervals.clear()
             lastInclineMoveAt = 0L
 
             workout = WORKOUT
@@ -1244,6 +1324,7 @@ class MainActivity : Activity() {
             stepIndex = -1
             baselineKph = 0.0
             inclineAuto = true
+            intervals.clear()
             lastInclineMoveAt = 0L
 
             workout = WORKOUT
@@ -1318,7 +1399,7 @@ class MainActivity : Activity() {
             }
             // Remember the pace so RESUME can climb back to it. Taken before the
             // wind-down starts eating it.
-            if (targetKph > 0.0) pausedKph = targetKph
+            if (targetKph > 0.0) pausedKph = paceToKeep()
             rampTo = 0.0
             rampReason = ""
             // Above a walk the speed is shed first — see STOP_EASE_ABOVE_KPH.
@@ -1525,6 +1606,7 @@ class MainActivity : Activity() {
                 inclineAuto = false
                 Log.i(TAG, "guided: incline taken over by hand for this segment")
             }
+            intervals.deckByHand()
             coolLevel = false
             // A hand on the incline outranks the levelling nag, exactly as it
             // outranks the plan. Otherwise setting a slope from the summary
@@ -2849,6 +2931,7 @@ class MainActivity : Activity() {
         setTarget(null)
         hiit = null
         planName = ""
+        intervals.clear()
         planSteps = emptyList()
         stepIndex = -1
         baselineKph = 0.0
@@ -3100,7 +3183,7 @@ class MainActivity : Activity() {
         val now = SystemClock.elapsedRealtime()
         // Pressed while still climbing back from a pause: that is the pace to
         // come back to, not wherever the ramp had got to.
-        coolFromKph = maxOf(targetKph, rampTo)
+        coolFromKph = if (rampReason == RAMP_INTERVAL) paceToKeep() else maxOf(targetKph, rampTo)
         coolFromWarmupMs = if (session == Session.WARMUP) (phaseEndsAt - now).coerceAtLeast(0L) else 0L
         rampTo = 0.0
         rampReason = ""
@@ -3128,6 +3211,7 @@ class MainActivity : Activity() {
         rampReason = "resuming"
         inclineAuto = planSteps.isNotEmpty() && hiit?.done != true
         hiit?.resumed()
+        intervals.deckAgain()
         // The closing line may already be written. It would describe a workout
         // that has since carried on.
         summaryLine = ""
@@ -4132,7 +4216,10 @@ class MainActivity : Activity() {
 
         val step = RAMP_KPH_PER_SEC * POLL_MS / 1000.0
         val done: Boolean
-        if (targetKph < goal) {
+        if (rampReason == RAMP_INTERVAL) {
+            targetKph = Intervals.towards(targetKph, goal, minKph, POLL_MS / 1000.0)
+            done = targetKph == goal
+        } else if (targetKph < goal) {
             // Below the machine's minimum there is no "slow", only stopped, so
             // the first step off zero jumps straight to it.
             targetKph = (if (targetKph < minKph) minKph else targetKph + step).coerceAtMost(goal)
@@ -4188,6 +4275,7 @@ class MainActivity : Activity() {
             pausedKph = 0.0
             rampTo = 0.0
             rampReason = ""
+            intervals.letGo()
         }
         // Physical STOP key on the console pauses the board directly. Follow a
         // genuine transition into PAUSE (never an already-paused state while a
@@ -4202,7 +4290,7 @@ class MainActivity : Activity() {
             session = Session.PAUSED
             coast.commanded(SystemClock.elapsedRealtime())
             phaseEndsAt = 0L
-            if (targetKph > 0.0) pausedKph = targetKph
+            if (targetKph > 0.0) pausedKph = paceToKeep()
             targetKph = 0.0
             stopping = false
             rampTo = 0.0
@@ -4331,6 +4419,7 @@ class MainActivity : Activity() {
             // A route is ground, not a timetable — see routeTick.
             when {
                 hiit != null -> hiitTick(elapsedNow - planHeldSec)
+                intervals.on -> intervalTick()
                 route != null -> routeTick(sessionDistance)
                 else -> planTick(elapsedNow - planHeldSec)
             }
@@ -4383,6 +4472,7 @@ class MainActivity : Activity() {
             who = walker,
             whoId = cfg.person(walker)?.id ?: "",
             plan = planName,
+            interval = intervalView(),
             segment = if (step != null) stepIndex + 1 else 0,
             segments = planSteps.size,
             segmentLabel = step?.label ?: "",
@@ -4639,6 +4729,7 @@ class MainActivity : Activity() {
             workout = workout,
             dmk = dmk,
             plan = planName,
+            interval = intervalView(),
             segments = steps.size,
             // Same rule accumulate() uses, so a repaint between two polls
             // cannot show a segment number from the walk before this one.

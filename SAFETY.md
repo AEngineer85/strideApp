@@ -42,7 +42,7 @@ This depends on your motor board, so know which you have.
 
 ## What STRIDE does to keep you safe
 
-- **You set the speed.** Guided workouts suggest a pace; they never change it. The belt changes speed by itself only to warm up, resume, cool down and stop. If you set a target, the cool-down starts by itself when you reach it.
+- **You set the speed.** Guided workouts suggest a pace; they never change it. In an interval workout the belt goes to the speed you set when you press **Rest** or **Interval**, gaining 1 km/h a second or losing 2. The belt changes speed by itself only to warm up, resume, cool down and stop. If you set a target, the cool-down starts by itself when you reach it.
 - **Timed intervals are the exception.** They change the belt speed and the incline by themselves at every phase, up as well as down. The screen warns you for the last 10 seconds of each phase, and the speed changes by about 1 km/h every second. Only start one you've looked through, and clip on the safety key.
 - **It stays inside your treadmill's limits.** It reads the speed and incline range from the motor board and keeps every command inside it. If the board doesn't report a range, STRIDE uses the C 1750's: 1.6 to 19 km/h, −3 to 12%. **Settings → Treadmill** shows the range in use.
 - **It won't start a treadmill it can't reach.** A press made before the board connects is dropped.

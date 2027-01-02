@@ -115,12 +115,12 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
 .row4 .slab{flex:1;max-width:276px;height:190px;margin-right:10px;font-size:38px;overflow:hidden}
 .row4 .slab:last-child{margin-right:0}
 .clip{position:absolute;left:0;top:428px;width:1280px;text-align:center;font-size:21px;font-weight:500;color:var(--ink)}
-.row2{position:absolute;left:90px;top:150px;width:1100px;display:flex;justify-content:center}
-.row2 .slab{flex:1;max-width:366px;height:384px;margin-right:8px;padding:0 42px}
+.row2{position:absolute;left:30px;top:150px;width:1220px;display:flex;justify-content:center}
+.row2 .slab{flex:1;max-width:366px;height:384px;margin-right:4px;padding:0 34px}
 .row2 .slab:last-child{margin-right:0}
 .row2 .art{display:flex;align-items:center;justify-content:center;height:184px;margin-top:4px}
 .row2 .art img{width:236px}
-.row2 .nm{display:block;font-size:38px;letter-spacing:-.01em}
+.row2 .nm{display:block;font-size:36px;letter-spacing:-.01em}
 .row2 .bl{display:block;margin-top:6px;font-size:19px;font-weight:500;line-height:1.3}
 
 .mins{position:absolute;left:170px;top:98px;width:940px;display:flex}
@@ -299,10 +299,16 @@ button{font-family:inherit;font-weight:700;color:inherit;background:none;border:
     <div class="row2">
       <button class="slab" id="pickCasual"><span class="art"><img src="clay/pick-track.webp" alt=""></span>
         <span class="nm">Casual</span><span class="bl">You choose everything. Laps add up as you go.</span></button>
+      <button class="slab" id="pickIntervals"><span class="art"><svg viewBox="0 0 236 160" width="236" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M26 128H64V52H104V128H142V52H182V128H212" stroke="#173f57" stroke-width="22" opacity=".25" transform="translate(0 6)"/>
+          <path d="M26 128H64V52H104V128H142V52H182V128H212" stroke="#2b6a8e" stroke-width="22"/>
+          <path d="M64 52H104M142 52H182" stroke="#d9574f" stroke-width="22"/>
+          <path d="M62 46H104M140 46H182" stroke="#fff" stroke-width="5" opacity=".3"/></svg></span>
+        <span class="nm">Intervals</span><span class="bl">Set up a rest and a work pace. Press to switch.</span></button>
       <button class="slab gone" id="pickRoutes"><span class="art"><img src="clay/pick-map.webp" alt=""></span>
         <span class="nm">My routes</span><span class="bl">Real hills. Yours, or a friend's by code.</span></button>
       <button class="slab" id="pickGuided"><span class="art"><img src="clay/pick-hills.webp" alt=""></span>
-        <span class="nm">Guided</span><span class="bl">Pick a length and a shape. The hills are handled for you.</span></button>
+        <span class="nm">Guided</span><span class="bl">Pick a length and a shape. The hills follow.</span></button>
     </div>
   </div>
 
@@ -807,6 +813,7 @@ renderPlan();
 redo.push(renderPlan);
 
 tap($('pickCasual'), () => flow.setControl('casual'));
+tap($('pickIntervals'), () => flow.setControl('intervals'));
 tap($('pickGuided'), () => { flow.setControl('guided'); renderPlan(); });
 tap($('pickRoutes'), () => { flow.setControl('routes'); renderPlan(); });
 tap($('btnBack'),    () => flow.back());
@@ -1089,5 +1096,6 @@ setInterval(() => {
 showScreen('scSetup');
 if (standalone) STRIDE.demo();
 </script>
+<script src="stride-intervals.js"></script>
 </body>
 </html>

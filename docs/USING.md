@@ -11,6 +11,7 @@ Everything here is on the treadmill's own screen.
 | | |
 |---|---|
 | **Manual** | You set the speed and incline. It opens with a warm-up; press SKIP to go straight in. The screen counts 400 m laps. |
+| **Intervals** | Switch between two settings, rest and interval, by pressing a button. [How it works](#intervals). |
 | **Guided** | STRIDE moves the incline and suggests a pace. Choose Steady, Rolling hills, Pyramid or The long climb, for 5 to 45 minutes, or OPEN to keep going until you stop. |
 | **My routes** | Real hills, from a run you've recorded or one somebody shared. [How to add one](#routes). |
 
@@ -31,6 +32,24 @@ Press **TIMED INTERVALS**, pick a workout and look through its phases. **BEGIN**
 To change one, press **EDIT**. To build your own, start a new one or **COPY** one that's there. You can name each phase, set its time, speed and incline, and repeat a group for as many rounds as you like.
 
 While it runs, the screen shows the next speed and warns you for the last 10 seconds of each phase. **NEXT PHASE** moves on early. If you change the speed yourself, it stays until the next phase. If you take it down to a stop, the workout pauses.
+
+## Intervals
+
+![The interval workout in Original](screenshots/intervals.webp)
+
+There are two sections, **Rest** and **Interval**. Each has a speed, an incline and a button.
+
+1. Set the speed and incline in each section, with the slider or the **−** and **+**. This doesn't move anything.
+2. Press a section's button. **The belt and deck go to that section's settings.**
+3. Press the other one to switch. There's no timer: you decide how long each lasts.
+
+- It opens with a warm-up. Pressing either section ends the warm-up and goes there.
+- If you change the section you're in, its button turns to **UPDATE**. Nothing happens until you press it.
+- The belt gains 1 km/h a second and loses 2, so 5 to 12 km/h takes about 7 seconds. The deck moves at the pace in **Settings → Treadmill → Incline changes**.
+- **PAUSE** turns both buttons off. **RESUME** takes you back to the section you were in.
+- The chart at the bottom shows your speed and incline so far, with intervals shaded.
+
+STRIDE remembers the last settings each person used. It doesn't keep a guest's.
 
 ## Routes
 

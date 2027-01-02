@@ -921,7 +921,7 @@ function flow(onStep) {
        entries, which is all it has room for above the BACK button. */
     setControl: function (c) {
       f.control = c;
-      if (c === 'casual') return f.commit();
+      if (c === 'casual' || c === 'intervals') return f.commit();
       // Either picker is entered clean, so a route chosen and backed out of
       // cannot arm the belt when a shape is picked afterwards.
       f.route = null;
@@ -975,6 +975,7 @@ function flow(onStep) {
     /** The one call that arms the belt. */
     commit: function () {
       if (f.control === 'casual') { global.Stride.choose(); return f; }
+      if (f.control === 'intervals') { global.Stride.chooseIntervals(); return f; }
       if (f.control === 'routes') {
         // Nothing to arm the belt with if no route was picked.
         if (f.route) global.Stride.chooseRoute(f.route, f.loop);
@@ -1501,7 +1502,7 @@ function fanLabel(n) { return n === 4 ? 'AUTO' : n ? n + ' OF 3' : 'OFF'; }
    one carrying its own copy of the stub.
    =========================================================================== */
 
-var BRIDGE = ['choose', 'chooseTarget', 'chooseHiit', 'hiitNext', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
+var BRIDGE = ['choose', 'chooseTarget', 'chooseHiit', 'hiitNext', 'chooseIntervals', 'interval', 'chooseGuided', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
               'setSpeed',
               'resume', 'coolDown', 'end', 'home', 'speed', 'incline', 'fan', 'setFan',
               'setWalker', 'ackDmk', 'hushCoach', 'dim', 'setUi', 'wakeBoard', 'askForBoard'];
@@ -1883,6 +1884,8 @@ if (typeof document !== 'undefined') {
        ?dmk=1                safety key out
        ?coach=1              a coach line on arrival
 
+       ?screen=live-intervals   the interval workout, with working buttons
+
    Number keys 1-9 and 0 jump between screens while it runs.
    =========================================================================== */
 
@@ -1899,6 +1902,12 @@ function demo(opts) {
   });
 
   var screen = q.screen || opts.screen || 'live-guided';
+  /* The interval screen brings its own pretend treadmill, once it has loaded. */
+  if (screen === 'live-intervals') {
+    var start = function () { global.STRIDE_INTERVALS.demo(q); };
+    if (global.STRIDE_INTERVALS) start(); else global.addEventListener('load', start);
+    return { screens: DEMO_SCREENS };
+  }
   var guided = screen === 'live-guided' || screen === 'warmup' || opts.guided;
 
   /* Rolling hills at 30 minutes, resolved the way Plan.kt would. */
